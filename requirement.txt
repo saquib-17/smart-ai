@@ -1,0 +1,163 @@
+PROJECT REQUIREMENTS DOCUMENT
+AI-Based Smart Attendance System
+
+1️⃣ Functional Requirements
+1.1 User Authentication
+
+Users must be able to register and login.
+
+System must support role-based access:
+
+Student
+
+Teacher
+
+Admin
+
+JWT-based secure authentication.
+
+1.2 Face Registration
+
+Student must register their face during first login.
+
+System must extract and store facial embeddings.
+
+Face data must be encrypted and securely stored.
+
+1.3 Location Verification
+
+System must capture user GPS coordinates.
+
+System must verify if user is inside predefined geofence radius.
+
+Attendance should be rejected if outside allowed radius.
+
+1.4 Attendance Marking
+
+Student must capture face image.
+
+System must compare face embedding with stored embedding.
+
+AI confidence score must be calculated.
+
+Attendance must be recorded only if:
+
+Face verified
+
+Location verified
+
+Confidence threshold satisfied
+
+1.5 Teacher Module
+
+Teacher can create and manage classes.
+
+Teacher can monitor live attendance.
+
+Teacher can view attendance records.
+
+Teacher can generate attendance reports.
+
+1.6 Admin Module
+
+Admin can manage users.
+
+Admin can manage classes.
+
+Admin can monitor AI performance.
+
+Admin can configure system settings.
+
+Admin can adjust AI confidence threshold.
+
+1.7 Reports & Analytics
+
+System must generate attendance reports.
+
+Attendance percentage must be calculated.
+
+AI verification statistics must be shown.
+
+2️⃣ Non-Functional Requirements
+2.1 Security
+
+Password must be hashed using bcrypt.
+
+JWT-based secure authentication.
+
+Role-based access control.
+
+Face embeddings must not be stored as raw images.
+
+2.2 Performance
+
+System must respond within 2–3 seconds.
+
+AI verification must be optimized.
+
+2.3 Scalability
+
+Backend must support multiple classes and users.
+
+Database must support indexing for faster queries.
+
+2.4 Usability
+
+User-friendly dashboard.
+
+Clean SaaS UI design.
+
+Responsive design (mobile + desktop).
+
+3️⃣ Hardware Requirements
+
+Minimum 8GB RAM (development system)
+
+Webcam (for face capture)
+
+Internet connection
+
+4️⃣ Software Requirements
+Frontend:
+
+HTML5
+
+CSS3
+
+Tailwind CSS
+
+JavaScript (Vanilla)
+
+Backend:
+
+Node.js
+
+Express.js
+
+MongoDB
+
+AI Module:
+
+face-api.js (Face Recognition)
+
+Geolocation API
+
+Tools:
+
+VS Code
+
+Postman
+
+Git
+
+5️⃣ System Architecture
+
+Client-Server Architecture
+
+REST API based communication
+
+JWT Authentication
+
+MongoDB database storage
+
+AI-based verification module

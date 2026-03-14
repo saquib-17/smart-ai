@@ -1,12 +1,6 @@
-# Dependencies
 node_modules/
-
-# Environment variables
+frontend/node_modules/
+backend/node_modules/
 .env
-
-# Build outputs
 dist/
 build/
-
-# OS files
-.DS_Store

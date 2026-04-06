@@ -25,6 +25,10 @@ const AttendanceSchema = new mongoose.Schema({
     },
     confidenceScore: {
         type: Number // AI confidence (inverse of distance)
+    },
+    session: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'AttendanceSession'
     }
 }, { timestamps: true });
 

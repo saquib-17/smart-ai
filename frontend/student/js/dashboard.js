@@ -3,6 +3,7 @@ let subjectChartInstance = null;
 let distributionChartInstance = null;
 let weeklyChartInstance = null;
 let allAttendanceRecords = []; // Store records globally for filtering
+let activeSessions = []; // Store active sessions for geo-verification
 
 // Initialize user data
 const API = 'http://localhost:5000/api';
@@ -32,10 +33,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Fetch full profile info
     await loadUserProfile();
-    // Load dashboard stats & charts
     await loadDashboardData();
-    // Load attendance records
     await loadAttendanceRecords();
+    await loadActiveSessions();
 
     // Event listeners for attendance filters
     document.getElementById('searchInput').addEventListener('input', renderAttendanceTable);
@@ -380,6 +380,36 @@ function renderWeeklyChart(weeklyPattern) {
 }
 
 // ── API: ATTENDANCE RECORDS ──
+async function loadActiveSessions() {
+    try {
+        const res = await fetch(`${API}/student/active-sessions`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+            activeSessions = data.sessions;
+            updateAttendanceSubjectSync();
+        }
+    } catch (err) {
+        console.error('Error loading active sessions:', err);
+    }
+}
+
+function updateAttendanceSubjectSync() {
+    const subjectSelect = document.getElementById('attendanceSubject');
+    if (!subjectSelect) return;
+    
+    // Clear and re-populate based on active sessions
+    if (activeSessions.length > 0) {
+        subjectSelect.innerHTML = activeSessions.map(s => `<option value="${s.subject}">${s.subject} (Live)</option>`).join('');
+        // Enable GPS check if session is selected
+        document.getElementById('gpsStatusText').textContent = 'Live session detected. Verify location.';
+    } else {
+        subjectSelect.innerHTML = '<option value="">No active sessions...</option>';
+        document.getElementById('gpsStatusText').textContent = 'Wait for teacher to start attendance.';
+    }
+}
+
 async function loadAttendanceRecords() {
     try {
         const res = await fetch(`${API}/student/attendance-history`, {
@@ -525,6 +555,23 @@ function checkGPS() {
     const step2Container = document.getElementById('step2Container');
     const step2Num = document.getElementById('step2Num');
     const step2Bar = document.getElementById('step2Bar');
+    const subject = document.getElementById('attendanceSubject').value;
+
+    if (!subject) {
+        statusText.textContent = 'Select subject first';
+        return;
+    }
+
+    const session = activeSessions.find(s => s.subject === subject);
+    if (!session) {
+        statusText.textContent = 'No active session';
+        details.textContent = 'Wait for teacher to start attendance';
+        ring.className = 'w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 shrink-0';
+        ring.innerHTML = '<i data-lucide="alert-circle" class="w-5 h-5"></i>';
+        markBtn.disabled = true;
+        lucide.createIcons();
+        return;
+    }
 
     statusText.textContent = 'Locating...';
     ring.className = 'w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-500 shrink-0 pulse';
@@ -538,8 +585,8 @@ function checkGPS() {
 
     navigator.geolocation.getCurrentPosition(pos => {
         const { latitude, longitude, accuracy } = pos.coords;
-        const dist = haversineDistance(latitude, longitude, CLASS_LAT, CLASS_LNG);
-        const inside = dist <= RADIUS_M;
+        const dist = haversineDistance(latitude, longitude, session.location.lat, session.location.lng);
+        const inside = dist <= (session.radius || RADIUS_M);
 
         details.textContent = `Distance: ${dist.toFixed(0)}m (Accuracy: ±${accuracy.toFixed(0)}m)`;
 
@@ -562,7 +609,7 @@ function checkGPS() {
             statusText.textContent = `Outside allowed area`;
             statusText.className = 'text-sm font-semibold text-rose-500';
             markBtn.disabled = true;
-            document.getElementById('markHint').textContent = `Move ${dist.toFixed(0)}m closer.`;
+            document.getElementById('markHint').textContent = `Move ${dist.toFixed(0)}m closer to teacher.`;
         }
         lucide.createIcons();
     }, err => {
@@ -646,8 +693,9 @@ async function verifyAndMark() {
             msg.className = 'text-center text-xs mt-3 font-semibold text-emerald-600';
             btn.textContent = 'Recording Attendance...';
 
-            // Get selected subject
+            // Get selected subject and active session
             const subject = document.getElementById('attendanceSubject').value;
+            const session = activeSessions.find(s => s.subject === subject);
 
             // Mark attendance in database
             const markRes = await fetch(`${API}/student/mark-attendance`, {
@@ -656,7 +704,8 @@ async function verifyAndMark() {
                 body: JSON.stringify({
                     subject,
                     confidenceScore: 1 - distance,
-                    method: 'Face + GPS'
+                    method: 'Face + GPS',
+                    sessionId: session ? session._id : null
                 })
             });
 
@@ -836,33 +885,46 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
 
             // Sync UI
             document.getElementById('navName').textContent = data.user.fullName;
+            const navAvatarImg = document.getElementById('navAvatarImg');
+            const navInitials = document.getElementById('navInitials');
+            
             if (data.user.profileImage) {
-                document.getElementById('navAvatarImg').src = data.user.profileImage;
-                document.getElementById('navAvatarImg').classList.remove('hidden');
-                document.getElementById('navInitials').classList.add('hidden');
+                if (navAvatarImg) {
+                    navAvatarImg.src = data.user.profileImage;
+                    navAvatarImg.classList.remove('hidden');
+                }
+                if (navInitials) navInitials.classList.add('hidden');
             } else {
-                document.getElementById('navAvatarImg').classList.add('hidden');
-                document.getElementById('navInitials').classList.remove('hidden');
-                const inits = data.user.fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-                document.getElementById('navInitials').textContent = inits;
+                if (navAvatarImg) navAvatarImg.classList.add('hidden');
+                if (navInitials) {
+                    navInitials.classList.remove('hidden');
+                    const inits = data.user.fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+                    navInitials.textContent = inits;
+                }
             }
+
+            // Sync display section too
+            await loadUserProfile();
+
+            // Switch back to view mode after a short delay
+            setTimeout(() => {
+                msg.textContent = '';
+                toggleProfileEditMode(false);
+                btn.textContent = 'Save Changes';
+                btn.disabled = false;
+            }, 1000);
         } else {
             msg.textContent = data.message || 'Error updating profile';
             msg.className = 'text-sm font-semibold text-rose-500 mr-auto';
+            btn.textContent = 'Save Changes';
+            btn.disabled = false;
         }
     } catch (err) {
         msg.textContent = 'Connection error';
         msg.className = 'text-sm font-semibold text-rose-500 mr-auto';
+        btn.textContent = 'Save Changes';
+        btn.disabled = false;
     }
-
-    btn.textContent = 'Save Changes';
-    btn.disabled = false;
-
-    // Switch back to view mode and clean message
-    setTimeout(() => {
-        msg.textContent = '';
-        if (data && data.success) toggleProfileEditMode(false);
-    }, 1500);
 });
 
 // ── CHARTS TOGGLE ──
@@ -999,5 +1061,14 @@ function downloadAttendanceCSV() {
 
 function logout() {
     localStorage.clear();
-    window.location.href = '../login.html';
+    window.location.replace('../login.html');
 }
+
+// Prevent back-button from showing dashboard after logout
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
+        // Force check auth if page is loaded from cache/back-button
+        const checkToken = localStorage.getItem('smartai_token');
+        if (!checkToken) window.location.replace('../login.html');
+    }
+});

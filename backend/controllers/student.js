@@ -89,7 +89,7 @@ exports.getDashboardStats = async (req, res) => {
 // @access  Private
 exports.markAttendance = async (req, res) => {
     try {
-        const { subject, location, confidenceScore, method } = req.body;
+        const { subject, location, confidenceScore, method, sessionId } = req.body;
 
         if (!subject) {
             return res.status(400).json({ success: false, message: 'Subject is required' });
@@ -101,7 +101,8 @@ exports.markAttendance = async (req, res) => {
             location,
             confidenceScore,
             method: method || 'Face + GPS',
-            status: 'Present'
+            status: 'Present',
+            session: sessionId
         });
 
         res.status(200).json({
@@ -132,5 +133,22 @@ exports.getAttendanceHistory = async (req, res) => {
     } catch (err) {
         console.error('Get history error:', err);
         res.status(500).json({ success: false, message: 'Server error fetching history' });
+    }
+};
+// @desc    Get active attendance sessions for student
+// @route   GET /api/student/active-sessions
+// @access  Private
+exports.getActiveSessions = async (req, res) => {
+    try {
+        // Find all active sessions that haven't expired
+        // In a more complex system, we'd filter by student's enrolled subjects
+        const sessions = await AttendanceSession.find({
+            isActive: true,
+            endTime: { $gt: new Date() }
+        }).sort({ createdAt: -1 });
+
+        res.status(200).json({ success: true, count: sessions.length, sessions });
+    } catch (err) {
+        res.status(500).json({ success: false, message: 'Server error fetching active sessions' });
     }
 };

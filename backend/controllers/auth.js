@@ -17,51 +17,49 @@ exports.register = async (req, res) => {
             return res.status(400).json({ success: false, message: 'User already exists' });
         }
 
+        // Prevent admin registration from this endpoint
+        if (role === 'admin') {
+            return res.status(401).json({ success: false, message: 'Admin registration is not allowed here.' });
+        }
+
         // Hash password
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
-
-        // Create verification token (random 20 char hex string)
-        const verificationToken = crypto.randomBytes(20).toString('hex');
-        const verificationTokenExpire = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
 
         user = await User.create({
             fullName,
             email,
             password: hashedPassword,
             role,
-            verificationToken,
-            verificationTokenExpire
+            isVerified: true
         });
 
-        // Create verify URL
-        // Example: http://localhost:5000/api/auth/verify/1234abcd
-        const protocol = req.protocol;
-        const host = req.get('host');
-        const verifyUrl = `${protocol}://${host}/api/auth/verify/${verificationToken}`;
 
+        // Send Welcome Email
         const message = `
-            <h2>Welcome to SmartAI Attendance System!</h2>
-            <p>You or someone else has registered an account with this email. To complete the registration and verify your account, please click the link below:</p>
-            <a href="${verifyUrl}" style="display:inline-block; padding:10px 20px; color:#fff; background-color:#4F46E5; border-radius:5px; text-decoration:none;">Verify Email</a>
-            <p>The link will expire in 24 hours.</p>
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <h2 style="color: #4F46E5; margin-bottom: 20px;">Welcome to SmartAI! 🚀</h2>
+                <p style="font-size: 16px; color: #1e293b; line-height: 1.6;">Hello <strong>${fullName}</strong>,</p>
+                <p style="font-size: 16px; color: #1e293b; line-height: 1.6;">Your account has been successfully created. You can now log in and start using the SmartAI Attendance System.</p>
+                <div style="margin: 30px 0;">
+                    <a href="http://localhost:5500/login.html" style="background-color: #4F46E5; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Log In to Dashboard</a>
+                </div>
+                <p style="font-size: 14px; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 20px;">If you didn't create this account, please ignore this email.</p>
+            </div>
         `;
 
         try {
             await sendEmail({
                 email: user.email,
-                subject: 'SmartAI Registration - Verify Email',
+                subject: 'Welcome to SmartAI - Account Created',
                 html: message
             });
 
-            res.status(200).json({ success: true, message: 'Email sent. Please check your inbox to verify your account.' });
+            res.status(200).json({ success: true, message: 'Account created successfully! You can now log in.' });
         } catch (err) {
-            console.error(err);
-            user.verificationToken = undefined;
-            user.verificationTokenExpire = undefined;
-            await user.save({ validateBeforeSave: false });
-
-            return res.status(500).json({ success: false, message: 'Email could not be sent' });
+            console.error('Email send error:', err);
+            // Still respond with success as the account is created
+            res.status(200).json({ success: true, message: 'Account created successfully, but welcome email could not be sent.' });
         }
 
     } catch (error) {
@@ -70,41 +68,9 @@ exports.register = async (req, res) => {
     }
 };
 
-// @desc    Verify Email
-// @route   GET /api/auth/verify/:token
-// @access  Public
+// @desc    Verify Email (Deprecated/Removed)
 exports.verifyEmail = async (req, res) => {
-    try {
-        const verificationToken = req.params.token;
-
-        const user = await User.findOne({
-            verificationToken,
-            verificationTokenExpire: { $gt: Date.now() }
-        });
-
-        if (!user) {
-            return res.status(400).json({ success: false, message: 'Invalid or expired verification token' });
-        }
-
-        user.isVerified = true;
-        user.verificationToken = undefined;
-        user.verificationTokenExpire = undefined;
-        await user.save();
-
-        res.status(200).send(`
-            <html>
-                <body style="font-family: Arial, sans-serif; text-align: center; margin-top: 50px;">
-                    <h1 style="color: #10B981;">Email Verified Successfully! ✅</h1>
-                    <p>Your SmartAI account is now fully active.</p>
-                    <p>You can close this window and log in to the application.</p>
-                    <a href="http://localhost:5500/login.html" style="display:inline-block; margin-top:20px; padding:10px 20px; color:#fff; background-color:#4F46E5; border-radius:5px; text-decoration:none;">Go to Login</a>
-                </body>
-            </html>
-        `);
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ success: false, message: 'Server error' });
-    }
+    res.status(404).json({ success: false, message: 'Email verification is no longer required.' });
 };
 
 // @desc    Login user
@@ -129,11 +95,6 @@ exports.login = async (req, res) => {
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ success: false, message: 'Invalid credentials' });
-        }
-
-        // Check if verified
-        if (!user.isVerified) {
-            return res.status(401).json({ success: false, message: 'Please verify your email address before logging in. Check your inbox.' });
         }
 
         // Create token

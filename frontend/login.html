@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SmartAI — Authentication</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -124,6 +125,10 @@
                 transform: translateX(0);
                 z-index: 5;
             }
+
+            .overlay-container {
+                display: none;
+            }
         }
     </style>
 </head>
@@ -187,7 +192,6 @@
                                 <option value="" disabled selected>Select Role</option>
                                 <option value="student" class="text-slate-900">Student</option>
                                 <option value="teacher" class="text-slate-900">Teacher</option>
-                                <option value="admin" class="text-slate-900">Administrator</option>
                             </select>
                         </div>
                         <div class="relative">
@@ -227,9 +231,9 @@
                             type="submit">Sign Up</button>
                     </div>
 
-                    <p class="block lg:hidden mt-[30px] text-[0.875rem] text-slate-500">Already have an account? <a
-                            id="signInMobile" class="text-indigo-600 font-bold cursor-pointer hover:underline">Sign
-                            In</a></p>
+                    <p class="block lg:hidden mt-8 text-[0.875rem] text-slate-500">Already registered? 
+                        <a id="signInMobile" class="text-indigo-600 font-bold cursor-pointer hover:underline ml-1">Login</a>
+                    </p>
                 </form>
             </div>
 
@@ -280,7 +284,6 @@
                                 <option value="" disabled selected>Log in as...</option>
                                 <option value="student" class="text-slate-900">Student</option>
                                 <option value="teacher" class="text-slate-900">Teacher</option>
-                                <option value="admin" class="text-slate-900">Admin</option>
                             </select>
                         </div>
                         <a href="#"
@@ -291,9 +294,9 @@
                             type="submit">Sign In</button>
                     </div>
 
-                    <p class="block lg:hidden mt-[30px] text-[0.875rem] text-slate-500">Don't have an account? <a
-                            id="signUpMobile" class="text-indigo-600 font-bold cursor-pointer hover:underline">Sign
-                            Up</a></p>
+                    <p class="block lg:hidden mt-8 text-[0.875rem] text-slate-500">Not a member yet? 
+                        <a id="signUpMobile" class="text-indigo-600 font-bold cursor-pointer hover:underline ml-1">Register Now</a>
+                    </p>
                 </form>
             </div>
 
@@ -533,7 +536,7 @@
                     return;
                 }
 
-                showToast(`📧 Account created! A verification email has been sent to <strong>${email}</strong>. Please check your inbox.`, 'info');
+                showToast(`✅ ${data.message}`, 'success');
                 setLoading(btn, false);
 
                 // Clear the form and slide back to Sign In

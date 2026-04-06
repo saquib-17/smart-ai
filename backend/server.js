@@ -6,6 +6,7 @@ require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
 const studentRoutes = require('./routes/student');
+const teacherRoutes = require('./routes/teacher');
 
 const app = express();
 
@@ -14,12 +15,14 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Static files (AI Models)
+// Static files (Frontend and AI Models)
+app.use(express.static(path.join(__dirname, '../frontend')));
 app.use('/models', express.static(path.join(__dirname, '../frontend/models')));
 
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/student', studentRoutes);
+app.use('/api/teacher', teacherRoutes);
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)

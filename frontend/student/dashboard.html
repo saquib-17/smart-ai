@@ -5,6 +5,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SmartAI — Student Dashboard</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet" />
@@ -123,6 +127,13 @@
             transform: scale(1);
         }
 
+        @media (max-width: 640px) {
+            .modal {
+                padding: 20px;
+                border-radius: 20px;
+            }
+        }
+
         /* ── Page Transition Styles ── */
         .page-section {
             display: none;
@@ -234,10 +245,10 @@
     <aside id="mainSidebar"
         class="sidebar flex-col flex absolute inset-y-0 left-0 transform -translate-x-full md:relative md:translate-x-0 transition duration-200 ease-in-out z-50 shrink-0 h-full overflow-y-auto bg-gradient-to-b from-blue-900 to-indigo-900 text-white/70 border-r-0">
         <div class="px-6 py-6 border-b border-white/10 mb-4">
-            <a href="../index.html" class="flex items-center gap-3 no-underline text-white">
+            <a href="../index.html" class="flex items-center gap-3 no-underline text-white group">
                 <div
-                    class="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shadow-lg backdrop-blur-sm shadow-black/10">
-                    <i data-lucide="brain-circuit"></i>
+                    class="w-[34px] h-[34px] bg-gradient-to-br from-indigo-600 to-indigo-400 rounded-lg flex items-center justify-center text-[1rem] shadow-[0_4px_12px_rgba(79,70,229,0.35)] text-white">
+                    🧠
                 </div>
                 <span class="text-white text-xl font-extrabold tracking-tight">SmartAI</span>
             </a>
@@ -579,7 +590,7 @@
                                         <p class="text-slate-500 text-sm mb-4">You must be within 100 meters of the
                                             classroom.</p>
 
-                                        <div class="bg-slate-50 rounded-xl p-4 flex items-center gap-4">
+                                        <div class="bg-slate-50 rounded-xl p-4 flex flex-wrap items-center gap-3 sm:gap-4">
                                             <div id="gpsRing"
                                                 class="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 shrink-0">
                                                 <i data-lucide="map-pin" class="w-5 h-5"></i>
@@ -590,16 +601,18 @@
                                                 <p id="gpsDetails" class="text-xs text-slate-400 mt-0.5">Allow location
                                                     access</p>
                                             </div>
-                                            <button onclick="checkGPS()"
-                                                class="text-indigo-600 p-2 hover:bg-indigo-50 rounded-lg transition"
-                                                title="Retry Location">
-                                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                                            </button>
-                                            <button onclick="calibrateClassroom()"
-                                                class="text-xs bg-white border border-slate-200 text-indigo-600 px-2 py-1 rounded shadow-sm hover:bg-slate-50 transition flex items-center gap-1"
-                                                title="Set current as Classroom (Testing)">
-                                                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Calibrate
-                                            </button>
+                                            <div class="flex items-center gap-2 ml-auto">
+                                                <button onclick="checkGPS()"
+                                                    class="text-indigo-600 p-2 hover:bg-indigo-50 rounded-lg transition"
+                                                    title="Retry Location">
+                                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                                </button>
+                                                <button onclick="calibrateClassroom()"
+                                                    class="text-[10px] sm:text-xs bg-white border border-slate-200 text-indigo-600 px-2 py-1.5 rounded shadow-sm hover:bg-slate-50 transition flex items-center gap-1 shrink-0"
+                                                    title="Set current as Classroom (Testing)">
+                                                    <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Calibrate
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

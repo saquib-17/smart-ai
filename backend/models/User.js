@@ -25,10 +25,8 @@ const UserSchema = new mongoose.Schema({
     },
     isVerified: {
         type: Boolean,
-        default: false
+        default: true
     },
-    verificationToken: String,
-    verificationTokenExpire: Date,
     // Add face embedding data for later use
     faceData: {
         type: [Number], // array of numbers representing 128-d face descriptor

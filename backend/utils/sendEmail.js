@@ -19,8 +19,11 @@ const sendEmail = async (options) => {
         html: options.html
     };
 
-    const info = await transporter.sendMail(mailOptions);
-    console.log('Message sent: %s', info.messageId);
+    try {
+        return await transporter.sendMail(mailOptions);
+    } catch (error) {
+        throw error;
+    }
 };
 
 module.exports = sendEmail;

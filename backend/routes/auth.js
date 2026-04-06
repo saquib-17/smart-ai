@@ -6,7 +6,6 @@ const router = express.Router();
 
 router.post('/register', register);
 router.post('/login', login);
-router.get('/verify/:token', verifyEmail);
 router.post('/enroll-face', protect, enrollFace);
 
 module.exports = router;

@@ -7,6 +7,7 @@ require('dotenv').config();
 const authRoutes = require('./routes/auth');
 const studentRoutes = require('./routes/student');
 const teacherRoutes = require('./routes/teacher');
+const attendanceRoutes = require('./routes/attendance');
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use('/models', express.static(path.join(__dirname, '../frontend/models')));
 app.use('/api/auth', authRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/teacher', teacherRoutes);
+app.use('/api/attendance', attendanceRoutes);
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)

@@ -4,6 +4,8 @@ let distributionChartInstance = null;
 let weeklyChartInstance = null;
 let allAttendanceRecords = []; // Store records globally for filtering
 let activeSessions = []; // Store active sessions for geo-verification
+let currentLat = null;
+let currentLng = null;
 
 // Initialize user data
 const API = 'http://localhost:5000/api';
@@ -35,67 +37,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadUserProfile();
     await loadDashboardData();
     await loadAttendanceRecords();
+    // Fetch full profile info
+    await loadUserProfile();
+    await loadDashboardData();
+    await loadAttendanceRecords();
     await loadActiveSessions();
 
     // Event listeners for attendance filters
     document.getElementById('searchInput').addEventListener('input', renderAttendanceTable);
     document.getElementById('subjectFilter').addEventListener('change', renderAttendanceTable);
 
+    const subjectSelect = document.getElementById('attendanceSubject');
+    if (subjectSelect) {
+        subjectSelect.addEventListener('change', checkGPS);
+    }
+
     // GPS auto check
     checkGPS();
-
-    // Init Face API
-    initFaceAPI();
 });
 
-// ── FACE-API.JS INITIALIZATION ──
-async function initFaceAPI() {
-    const API_ROOT = 'http://localhost:5000'; // Match your backend port
-    const possiblePaths = [
-        `${API_ROOT}/models`,   // Primary: Fetch from backend server (solves file:// issues)
-        '../models',            // Relative to student/ (standard)
-        '/frontend/models',     // Absolute from project root
-        './models'              // Backup
-    ];
-
-    let workingPath = null;
-    console.log('AI Engine: Probing for models at', window.location.href);
-
-    for (const path of possiblePaths) {
-        try {
-            const testUrl = `${path}/ssd_mobilenetv1_model-weights_manifest.json`;
-            const absoluteUrl = new URL(testUrl, window.location.href).href;
-            console.log(`AI Engine: Checking [${path}] -> ${absoluteUrl}`);
-
-            const check = await fetch(testUrl);
-            console.log(`AI Engine: Response for ${path}: ${check.status} ${check.statusText}`);
-
-            if (check.ok) {
-                workingPath = path;
-                console.log(`AI Engine: SUCCESS! Using path [${path}]`);
-                break;
-            }
-        } catch (e) {
-            console.warn(`AI Engine: Fetch failed for ${path}:`, e.message);
-        }
-    }
-
-    if (!workingPath) {
-        console.error('AI Engine Error: Models not found in any probed location. Please ensure the "frontend/models" folder is being served by your web server.');
-        return;
-    }
-
-    try {
-        await Promise.all([
-            faceapi.nets.ssdMobilenetv1.loadFromUri(workingPath),
-            faceapi.nets.faceLandmark68Net.loadFromUri(workingPath),
-            faceapi.nets.faceRecognitionNet.loadFromUri(workingPath)
-        ]);
-        console.log('AI Engine: Ready (All models loaded)');
-    } catch (err) {
-        console.error('AI Engine Error during loading:', err);
-    }
-}
 
 // ── NAVIGATION LOGIC ──
 function toggleMobileMenu() {
@@ -130,6 +90,11 @@ function switchPage(pageId) {
     const overlay = document.getElementById('sidebarOverlay');
     if (sidebar && !sidebar.classList.contains('-translate-x-full') && window.innerWidth < 768) {
         toggleMobileMenu();
+    }
+
+    // Stop enroll camera if leaving profile page
+    if (pageId !== 'profile') {
+        stopEnrollCamera();
     }
 }
 
@@ -214,6 +179,9 @@ async function loadUserProfile() {
             if (badge && user.faceData && user.faceData.length > 0) {
                 badge.textContent = 'Enrolled \u2714';
                 badge.className = 'px-2.5 py-1 rounded bg-emerald-100 text-emerald-700 text-xs font-bold uppercase tracking-wider';
+                localStorage.setItem("faceEmbedding", JSON.stringify(user.faceData));
+            } else {
+                localStorage.removeItem("faceEmbedding");
             }
         }
     } catch (err) {
@@ -468,6 +436,22 @@ function renderAttendanceTable() {
 
     console.log("Filtered records count:", filteredRecords.length);
 
+    if (allAttendanceRecords.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="px-6 py-12 text-center text-slate-400">
+                    <div class="flex flex-col items-center justify-center gap-2 py-4">
+                        <i data-lucide="calendar-x" class="w-10 h-10 text-slate-300"></i>
+                        <p class="font-bold text-slate-500">No Attendance Records Yet</p>
+                        <p class="text-xs text-slate-400">Your attendance logs will appear here once marked.</p>
+                    </div>
+                </td>
+            </tr>
+        `;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+    }
+
     if (filteredRecords.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-slate-500 font-medium">No records found matching your filters.</td></tr>`;
         return;
@@ -502,52 +486,8 @@ function renderAttendanceTable() {
 }
 
 // ── GPS LOGIC ──
-let CLASS_LAT = parseFloat(localStorage.getItem('smartai_class_lat')) || 21.1458;
-let CLASS_LNG = parseFloat(localStorage.getItem('smartai_class_lng')) || 79.0882;
-const RADIUS_M = 100;
 
-function calibrateClassroom() {
-    if (!navigator.geolocation) {
-        alert("Geolocation not supported");
-        return;
-    }
-
-    const btn = event.currentTarget;
-    const originalText = btn.innerHTML;
-    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Calibrating...';
-    btn.disabled = true;
-
-    navigator.geolocation.getCurrentPosition(pos => {
-        CLASS_LAT = pos.coords.latitude;
-        CLASS_LNG = pos.coords.longitude;
-        localStorage.setItem('smartai_class_lat', CLASS_LAT);
-        localStorage.setItem('smartai_class_lng', CLASS_LNG);
-
-        btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Calibrated!';
-        btn.classList.replace('bg-white', 'bg-emerald-50');
-        btn.classList.replace('text-indigo-600', 'text-emerald-600');
-
-        setTimeout(() => {
-            btn.innerHTML = originalText;
-            btn.classList.replace('bg-emerald-50', 'bg-white');
-            btn.classList.replace('text-emerald-600', 'text-indigo-600');
-            btn.disabled = false;
-            checkGPS(); // Re-check immediately
-        }, 2000);
-    }, err => {
-        alert("Calibration failed: " + err.message);
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-    }, { enableHighAccuracy: true });
-}
-
-function haversineDistance(lat1, lng1, lat2, lng2) {
-    const R = 6371000, toRad = x => x * Math.PI / 180;
-    const a = Math.sin(toRad(lat2 - lat1) / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lng2 - lng1) / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function checkGPS() {
+async function checkGPS() {
     const ring = document.getElementById('gpsRing');
     const statusText = document.getElementById('gpsStatusText');
     const details = document.getElementById('gpsDetails');
@@ -568,12 +508,55 @@ function checkGPS() {
         details.textContent = 'Wait for teacher to start attendance';
         ring.className = 'w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 shrink-0';
         ring.innerHTML = '<i data-lucide="alert-circle" class="w-5 h-5"></i>';
-        markBtn.disabled = true;
+        
+        const alreadyMarkedCard = document.getElementById('alreadyMarkedCard');
+        if (alreadyMarkedCard) alreadyMarkedCard.classList.add('hidden');
+        if (markBtn) {
+            markBtn.disabled = true;
+            markBtn.classList.remove('hidden');
+        }
+        
         lucide.createIcons();
         return;
     }
 
-    statusText.textContent = 'Locating...';
+    // Check if attendance is already marked
+    const alreadyMarkedCard = document.getElementById('alreadyMarkedCard');
+    if (session.alreadyMarked) {
+        statusText.textContent = 'Attendance Already Marked';
+        statusText.className = 'text-sm font-semibold text-emerald-600';
+        details.textContent = 'No further verification needed.';
+        ring.className = 'w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0';
+        ring.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i>';
+        
+        if (alreadyMarkedCard) alreadyMarkedCard.classList.remove('hidden');
+        if (markBtn) {
+            markBtn.disabled = true;
+            markBtn.classList.add('hidden');
+        }
+        
+        // Highlight step 2 as completed
+        step2Container.classList.remove('opacity-60');
+        step2Num.className = 'w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold shrink-0';
+        step2Bar.className = 'absolute top-0 left-0 w-1 h-full bg-emerald-500';
+        document.getElementById('markHint').textContent = 'You have already marked your attendance for this class.';
+        
+        lucide.createIcons();
+        return;
+    } else {
+        if (alreadyMarkedCard) alreadyMarkedCard.classList.add('hidden');
+        if (markBtn) {
+            markBtn.classList.remove('hidden');
+        }
+        // Reset step 2 styling to inactive
+        step2Container.classList.add('opacity-60');
+        step2Num.className = 'w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 font-bold shrink-0';
+        step2Bar.className = 'absolute top-0 left-0 w-1 h-full bg-slate-200';
+        document.getElementById('markHint').textContent = 'Complete step 1 first.';
+    }
+
+    statusText.textContent = 'Verifying Location...';
+    statusText.className = 'text-sm font-semibold text-slate-600';
     ring.className = 'w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-500 shrink-0 pulse';
     ring.innerHTML = '<i data-lucide="loader" class="w-5 h-5 animate-spin"></i>';
     lucide.createIcons();
@@ -583,33 +566,52 @@ function checkGPS() {
         return;
     }
 
-    navigator.geolocation.getCurrentPosition(pos => {
+    navigator.geolocation.getCurrentPosition(async pos => {
         const { latitude, longitude, accuracy } = pos.coords;
-        const dist = haversineDistance(latitude, longitude, session.location.lat, session.location.lng);
-        const inside = dist <= (session.radius || RADIUS_M);
+        currentLat = latitude;
+        currentLng = longitude;
+        
+        try {
+            const res = await fetch(`${API}/attendance/validate-location`, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    latitude,
+                    longitude,
+                    sessionId: session._id
+                })
+            });
+            const data = await res.json();
+            
+            details.textContent = `Distance: ${data.distance}m (Accuracy: ±${accuracy.toFixed(0)}m)`;
 
-        details.textContent = `Distance: ${dist.toFixed(0)}m (Accuracy: ±${accuracy.toFixed(0)}m)`;
+            if (data.success) {
+                ring.className = 'w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0';
+                ring.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i>';
+                statusText.textContent = `Verified inside classroom`;
+                statusText.className = 'text-sm font-semibold text-emerald-600';
 
-        if (inside) {
-            ring.className = 'w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0';
-            ring.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i>';
-            statusText.textContent = `Verified inside classroom`;
-            statusText.className = 'text-sm font-semibold text-emerald-600';
-
-            // Enable next step
-            markBtn.disabled = false;
-            document.getElementById('markHint').textContent = 'Location verified. You can now scan your face.';
-            step2Container.classList.remove('opacity-60');
-            step2Num.classList.replace('bg-slate-100', 'bg-indigo-50');
-            step2Num.classList.replace('text-slate-400', 'text-indigo-600');
-            step2Bar.classList.replace('bg-slate-200', 'bg-indigo-500');
-        } else {
-            ring.className = 'w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center text-rose-500 shrink-0';
-            ring.innerHTML = '<i data-lucide="x" class="w-5 h-5"></i>';
-            statusText.textContent = `Outside allowed area`;
-            statusText.className = 'text-sm font-semibold text-rose-500';
-            markBtn.disabled = true;
-            document.getElementById('markHint').textContent = `Move ${dist.toFixed(0)}m closer to teacher.`;
+                // Enable next step
+                markBtn.disabled = false;
+                document.getElementById('markHint').textContent = 'Location verified. You can now scan your face.';
+                step2Container.classList.remove('opacity-60');
+                step2Num.classList.replace('bg-slate-100', 'bg-indigo-50');
+                step2Num.classList.replace('text-slate-400', 'text-indigo-600');
+                step2Bar.classList.replace('bg-slate-200', 'bg-indigo-500');
+            } else {
+                ring.className = 'w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center text-rose-500 shrink-0';
+                ring.innerHTML = '<i data-lucide="x" class="w-5 h-5"></i>';
+                statusText.textContent = `Outside allowed area`;
+                statusText.className = 'text-sm font-semibold text-rose-500';
+                markBtn.disabled = true;
+                document.getElementById('markHint').textContent = data.message || `Move closer to teacher.`;
+            }
+        } catch (err) {
+            statusText.textContent = 'Validation error';
+            console.error(err);
         }
         lucide.createIcons();
     }, err => {
@@ -633,105 +635,192 @@ function openFaceModal() {
 function closeFaceModal() {
     document.getElementById('faceScanModal').classList.remove('open');
     if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+    const video = document.getElementById('scanVideo');
+    if (video) video.srcObject = null;
     document.getElementById('scanOverlay').classList.add('hidden');
     document.getElementById('successIcon').classList.remove('scale-100');
     document.getElementById('scanMsg').textContent = '';
     const btn = document.getElementById('verifyBtn');
-    btn.disabled = false;
-    btn.textContent = 'Analyze Face';
+    if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Analyze Face';
+    }
 }
+
+function cosineSimilarity(v1, v2) {
+    let dotProduct = 0;
+    let normA = 0;
+    let normB = 0;
+    for (let i = 0; i < v1.length; i++) {
+        dotProduct += v1[i] * v2[i];
+        normA += v1[i] * v1[i];
+        normB += v2[i] * v2[i];
+    }
+    if (normA === 0 || normB === 0) return 0;
+    return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+function showSuccessPopup(subject, timeStr, dateStr) {
+    const popup = document.getElementById('attendanceSuccessPopup');
+    if (!popup) return;
+    
+    document.getElementById('popupSubject').textContent = subject;
+    document.getElementById('popupDate').textContent = dateStr;
+    document.getElementById('popupTime').textContent = timeStr;
+    
+    popup.classList.remove('opacity-0', 'pointer-events-none');
+    const content = popup.querySelector('.transform');
+    if (content) {
+        content.classList.remove('scale-90');
+        content.classList.add('scale-100');
+    }
+    
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    
+    // Auto-close after 4.5 seconds
+    setTimeout(() => {
+        closeSuccessPopup();
+    }, 4500);
+}
+
+function closeSuccessPopup() {
+    const popup = document.getElementById('attendanceSuccessPopup');
+    if (!popup) return;
+    
+    popup.classList.add('opacity-0', 'pointer-events-none');
+    const content = popup.querySelector('.transform');
+    if (content) {
+        content.classList.remove('scale-100');
+        content.classList.add('scale-90');
+    }
+}
+
 async function verifyAndMark() {
     const msg = document.getElementById('scanMsg');
     const btn = document.getElementById('verifyBtn');
     const video = document.getElementById('scanVideo');
 
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Analyzing Face...';
+    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Smart Scan in Progress...';
     lucide.createIcons();
 
     try {
-        // Detect face and descriptor
-        const detection = await faceapi.detectSingleFace(video)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-
-        if (!detection) {
-            msg.textContent = 'No face detected. Please look directly at the camera.';
+        // 1. Retrieve stored embedding from localStorage
+        const cachedEmbeddingStr = localStorage.getItem("faceEmbedding");
+        if (!cachedEmbeddingStr) {
+            msg.textContent = 'Face data not found! Go to settings to enroll your face.';
             msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
             btn.disabled = false;
-            btn.textContent = 'Analyze Face';
+            btn.textContent = 'Scan Again';
             return;
         }
 
-        // Get stored descriptor from user profile (assuming it's loaded)
-        // For now, we'll fetch profile again to be sure or use cached
-        const res = await fetch(`${API}/student/profile`, {
-            headers: { 'Authorization': `Bearer ${token}` }
+        // 2. Capture frame from video to Base64
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageBase64 = canvas.toDataURL('image/jpeg', 0.8);
+
+        // 3. Get selected subject and active session
+        const subject = document.getElementById('attendanceSubject').value;
+        const session = activeSessions.find(s => s.subject === subject);
+
+        // 4. Call backend to extract face embedding (NO database fetches)
+        msg.textContent = 'AI Smart Matching...';
+        msg.className = 'text-center text-xs mt-3 font-medium text-indigo-600';
+
+        const extractRes = await fetch(`${API}/attendance/extract-embedding`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ image: imageBase64 })
         });
-        const profileData = await res.json();
-
-        if (!profileData.success || !profileData.user.faceData || profileData.user.faceData.length === 0) {
-            msg.textContent = 'You haven\'t enrolled your face yet. Please do so in Profile settings.';
+        
+        const extractData = await extractRes.json();
+        
+        if (!extractData.success) {
+            msg.textContent = extractData.message || 'Face extraction failed.';
             msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
             btn.disabled = false;
-            btn.textContent = 'Analyze Face';
+            btn.textContent = 'Retry Scan';
             return;
         }
 
-        const storedDescriptor = new Float32Array(profileData.user.faceData);
-        const distance = faceapi.euclideanDistance(detection.descriptor, storedDescriptor);
+        // 5. Run local comparison (Cosine similarity check)
+        const cachedEmbedding = JSON.parse(cachedEmbeddingStr);
+        const distance = 1 - cosineSimilarity(extractData.encoding, cachedEmbedding);
+        const threshold = 0.40; // DeepFace standard for Facenet + Cosine
 
-        // Threshold for match (typically 0.6 for ssdMobilenetv1)
-        const threshold = 0.5;
-        console.log('Face verification distance:', distance);
+        if (distance > threshold) {
+            msg.textContent = 'Face verification failed. Please try again.';
+            msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
+            btn.disabled = false;
+            btn.textContent = 'Retry Scan';
+            return;
+        }
 
-        if (distance < threshold) {
+        // 6. Matched locally! Submit attendance securely to Node backend
+        msg.textContent = 'Saving attendance securely...';
+        msg.className = 'text-center text-xs mt-3 font-semibold text-emerald-600';
+
+        const markRes = await fetch(`${API}/attendance/mark`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({
+                sessionId: session ? session._id : null,
+                latitude: currentLat,
+                longitude: currentLng,
+                image: imageBase64,
+                method: 'AI Face + GPS'
+            })
+        });
+
+        const markData = await markRes.json();
+        
+        if (markData.success) {
             document.getElementById('scanOverlay').classList.remove('hidden');
             setTimeout(() => document.getElementById('successIcon').classList.add('scale-100'), 50);
 
-            msg.textContent = 'Identity Verified!';
+            msg.textContent = 'Identity Verified & Attendance Marked!';
             msg.className = 'text-center text-xs mt-3 font-semibold text-emerald-600';
-            btn.textContent = 'Recording Attendance...';
+            btn.textContent = 'Success!';
 
-            // Get selected subject and active session
-            const subject = document.getElementById('attendanceSubject').value;
-            const session = activeSessions.find(s => s.subject === subject);
-
-            // Mark attendance in database
-            const markRes = await fetch(`${API}/student/mark-attendance`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({
-                    subject,
-                    confidenceScore: 1 - distance,
-                    method: 'Face + GPS',
-                    sessionId: session ? session._id : null
-                })
-            });
-
-            const markData = await markRes.json();
-            if (markData.success) {
-                btn.textContent = 'Marked Present';
-                // Refresh records table
-                await loadAttendanceRecords();
-                setTimeout(closeFaceModal, 2500);
-            } else {
-                msg.textContent = markData.message || 'Failed to record attendance.';
-                msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
-                btn.disabled = false;
-                btn.textContent = 'Retry Saving';
+            // Success Animation
+            document.getElementById('successIcon').classList.add('scale-110', 'text-emerald-500');
+            
+            // Mark session as marked locally
+            if (session) {
+                session.alreadyMarked = true;
             }
+            
+            // Trigger checkGPS to update main view (hides "Mark Attendance" button)
+            checkGPS();
+            
+            // Refresh records table
+            await loadAttendanceRecords();
+            
+            // Format time and date for popup
+            const timeObj = new Date(markData.data.time);
+            const timeStr = timeObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const dateStr = timeObj.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            setTimeout(() => {
+                closeFaceModal();
+                showSuccessPopup(markData.data.subject, timeStr, dateStr);
+            }, 1500);
         } else {
-            msg.textContent = 'Face verification failed. Are you sure it\'s you?';
+            msg.textContent = markData.message || 'Saving attendance failed.';
             msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
             btn.disabled = false;
             btn.textContent = 'Retry Verification';
         }
     } catch (err) {
         console.error('Verification error:', err);
-        msg.textContent = 'Error during face analysis.';
+        msg.textContent = 'Verification error. Please try again.';
+        msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
         btn.disabled = false;
-        btn.textContent = 'Analyze Face';
+        btn.textContent = 'Scan Again';
     }
 }
 
@@ -739,15 +828,64 @@ async function verifyAndMark() {
 let enrollStream = null;
 function startEnrollCamera() {
     const video = document.getElementById('enrollVideo');
-    document.getElementById('enrollPlaceholder').style.display = 'none';
+    const placeholder = document.getElementById('enrollPlaceholder');
+    const cameraOnBtn = document.getElementById('cameraOnBtn');
+    const cameraOffBtn = document.getElementById('cameraOffBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const msg = document.getElementById('enrollMsg');
+
+    if (placeholder) placeholder.style.display = 'none';
+    
     navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
         enrollStream = stream;
-        video.srcObject = stream;
-        document.getElementById('captureBtn').disabled = false;
-        document.getElementById('enrollMsg').textContent = 'Camera ready. Position face clearly.';
-    }).catch(() => {
-        document.getElementById('enrollMsg').textContent = 'Camera access denied.';
+        if (video) video.srcObject = stream;
+        
+        if (cameraOnBtn) cameraOnBtn.disabled = true;
+        if (cameraOffBtn) cameraOffBtn.disabled = false;
+        if (captureBtn) captureBtn.disabled = false;
+        
+        if (msg) {
+            msg.textContent = 'Camera Active. Position face clearly.';
+            msg.className = 'text-center text-xs mt-3 font-semibold text-indigo-600';
+        }
+    }).catch(err => {
+        console.error('Camera Access Error:', err);
+        if (placeholder) placeholder.style.display = 'flex';
+        if (msg) {
+            msg.textContent = 'Camera access denied or unavailable.';
+            msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
+        }
     });
+}
+
+function stopEnrollCamera() {
+    const video = document.getElementById('enrollVideo');
+    const placeholder = document.getElementById('enrollPlaceholder');
+    const cameraOnBtn = document.getElementById('cameraOnBtn');
+    const cameraOffBtn = document.getElementById('cameraOffBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const msg = document.getElementById('enrollMsg');
+
+    if (enrollStream) {
+        enrollStream.getTracks().forEach(track => {
+            track.stop();
+        });
+        enrollStream = null;
+    }
+    
+    if (video) {
+        video.srcObject = null;
+    }
+
+    if (placeholder) placeholder.style.display = 'flex';
+    if (cameraOnBtn) cameraOnBtn.disabled = false;
+    if (cameraOffBtn) cameraOffBtn.disabled = true;
+    if (captureBtn) captureBtn.disabled = true;
+    
+    if (msg) {
+        msg.textContent = 'Camera Off';
+        msg.className = 'text-center text-xs mt-3 font-medium text-slate-500';
+    }
 }
 
 async function captureAndEnroll() {
@@ -756,60 +894,64 @@ async function captureAndEnroll() {
     const btn = document.getElementById('captureBtn');
 
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Extracting Features...';
+    btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Capture in Progress...';
     lucide.createIcons();
 
     try {
-        // Detect face and extract descriptor
-        const detection = await faceapi.detectSingleFace(video)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
+        // 1. Capture frame from video to Base64
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageBase64 = canvas.toDataURL('image/jpeg', 0.9);
 
-        if (!detection) {
-            msg.textContent = 'No face detected. Please ensure your face is clearly visible.';
-            msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
-            btn.disabled = false;
-            btn.textContent = 'Extract & Save Face';
-            return;
-        }
+        msg.textContent = 'AI Engine: Extracting unique face features...';
+        msg.className = 'text-center text-xs mt-3 font-medium text-indigo-600';
 
-        // Convert Float32Array to regular array for JSON serialization
-        const descriptor = Array.from(detection.descriptor);
-
-        btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Saving to Secure Cloud...';
-
+        // 2. Send Base64 to Node backend (handles Python enrollment)
         const res = await fetch(`${API}/auth/enroll-face`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify({ faceData: descriptor })
+            body: JSON.stringify({ image: imageBase64 })
         });
 
         const data = await res.json();
         if (data.success) {
-            msg.textContent = 'Face fingerprint saved successfully!';
+            msg.textContent = 'Face Smart-Enrolled successfully!';
             msg.className = 'text-center text-xs mt-3 font-semibold text-emerald-600';
+            btn.textContent = 'Enrolled!';
+            
             const badge = document.getElementById('faceIdBadge');
-            badge.textContent = 'Enrolled \u2714';
-            badge.className = 'px-2.5 py-1 rounded bg-emerald-100 text-emerald-700 text-xs font-bold uppercase tracking-wider';
+            if (badge) {
+                badge.textContent = 'Enrolled \u2714';
+                badge.className = 'px-2.5 py-1 rounded bg-emerald-100 text-emerald-700 text-xs font-bold uppercase tracking-wider';
+            }
 
             // Update enrollment status in main view
             await loadUserProfile();
 
             setTimeout(() => {
-                if (enrollStream) enrollStream.getTracks().forEach(t => t.stop());
+                if (enrollStream) {
+                    enrollStream.getTracks().forEach(t => t.stop());
+                    enrollStream = null;
+                }
                 document.getElementById('enrollPlaceholder').style.display = 'flex';
-            }, 2000);
+                btn.disabled = false;
+                btn.textContent = 'Register Again';
+            }, 3000);
         } else {
-            msg.textContent = data.message || 'Failed to save enrollment.';
+            msg.textContent = data.message || 'AI Enrollment failed.';
             msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
+            btn.disabled = false;
+            btn.textContent = 'Retry Enrollment';
         }
     } catch (err) {
-        console.error('Enrollment error:', err);
-        msg.textContent = 'Error connecting to server or processing face.';
-    } finally {
-        btn.innerHTML = '<i data-lucide="scan" class="w-4 h-4"></i> Extract & Save Face';
+        console.error('Enroll error:', err);
+        msg.textContent = 'AI Engine Timeout. Please try again.';
+        msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
         btn.disabled = false;
-        lucide.createIcons();
+        btn.textContent = 'Try Again';
     }
 }
 

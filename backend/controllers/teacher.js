@@ -44,7 +44,7 @@ exports.updateProfile = async (req, res) => {
     }
 };
 
-// @desc    Start an attendance session
+// @desc    Start an attendance session (Original method)
 // @route   POST /api/teacher/start-session
 // @access  Private (Teacher)
 exports.startSession = async (req, res) => {
@@ -55,7 +55,7 @@ exports.startSession = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Please provide subject, location, and duration' });
         }
 
-        // Deactivate any existing active sessions for this teacher/subject
+        // Deactivate any existing active sessions for this teacher
         await AttendanceSession.updateMany(
             { teacher: req.user.id, isActive: true },
             { isActive: false }
@@ -66,7 +66,9 @@ exports.startSession = async (req, res) => {
         const session = await AttendanceSession.create({
             teacher: req.user.id,
             subject,
-            location,
+            latitude: location.lat,
+            longitude: location.lng,
+            radius: req.body.radius ? parseInt(req.body.radius) : 35,
             endTime
         });
 
@@ -74,6 +76,52 @@ exports.startSession = async (req, res) => {
     } catch (err) {
         console.error('Start session error:', err);
         res.status(500).json({ success: false, message: 'Server error starting session' });
+    }
+};
+
+// @desc    Create a class session (New method)
+// @route   POST /api/teacher/create-class
+// @access  Private (Teacher)
+exports.createClass = async (req, res) => {
+    try {
+        const { subject, duration, startTime, endTime, latitude, longitude } = req.body;
+
+        if (!subject || !latitude || !longitude) {
+            return res.status(400).json({ success: false, message: 'Missing required fields (subject, latitude, longitude)' });
+        }
+
+        // Deactivate any existing active sessions for this teacher
+        await AttendanceSession.updateMany(
+            { teacher: req.user.id, isActive: true },
+            { isActive: false }
+        );
+
+        let finalStartTime = startTime ? new Date(startTime) : new Date();
+        let finalEndTime;
+
+        if (endTime) {
+            finalEndTime = new Date(endTime);
+        } else if (duration) {
+            finalEndTime = new Date(finalStartTime.getTime() + duration * 60 * 1000);
+        } else {
+            return res.status(400).json({ success: false, message: 'Please provide duration or endTime' });
+        }
+
+        const session = await AttendanceSession.create({
+            teacher: req.user.id,
+            subject,
+            latitude,
+            longitude,
+            startTime: finalStartTime,
+            endTime: finalEndTime,
+            radius: req.body.radius ? parseInt(req.body.radius) : 35,
+            isActive: true
+        });
+
+        res.status(200).json({ success: true, message: 'Class session created!', session });
+    } catch (err) {
+        console.error('Create class error:', err);
+        res.status(500).json({ success: false, message: 'Server error creating class' });
     }
 };
 

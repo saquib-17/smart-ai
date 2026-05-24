@@ -34,6 +34,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Forms
     const startForm = document.getElementById('startSessionForm');
     if (startForm) startForm.addEventListener('submit', handleStartSession);
+
+    const createForm = document.getElementById('createClassForm');
+    if (createForm) createForm.addEventListener('submit', handleCreateClass);
     
     const searchInput = document.getElementById('manualStudentSearch');
     if (searchInput) searchInput.addEventListener('input', handleStudentSearch);
@@ -130,9 +133,12 @@ async function loadProfile() {
 
             // Session Selects
             const sessionSelect = document.getElementById('sessionSubject');
+            const createSelect = document.getElementById('createClassSubject');
             const manualSelect = document.getElementById('manualSubject');
             const optHtml = subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            
             if (sessionSelect) sessionSelect.innerHTML = '<option value="">Choose subject...</option>' + optHtml;
+            if (createSelect) createSelect.innerHTML = '<option value="">Select a subject</option>' + optHtml;
             if (manualSelect) manualSelect.innerHTML = optHtml;
             
             if (document.getElementById('statSubjects')) document.getElementById('statSubjects').textContent = subjects.length;
@@ -197,6 +203,8 @@ async function handleStartSession(e) {
     const btn = document.getElementById('startBtn');
     const subject = document.getElementById('sessionSubject').value;
     const duration = document.getElementById('sessionDuration').value;
+    const radiusEl = document.getElementById('sessionRadius');
+    const radius = radiusEl ? radiusEl.value : 35;
     
     btn.disabled = true;
     btn.textContent = 'Launching...';
@@ -207,7 +215,7 @@ async function handleStartSession(e) {
             const res = await fetch(`${API}/teacher/start-session`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({ subject, location, duration })
+                body: JSON.stringify({ subject, location, duration, radius: parseInt(radius) })
             });
             const data = await res.json();
             if (data.success) {
@@ -217,10 +225,88 @@ async function handleStartSession(e) {
         } catch (err) { }
         finally { btn.disabled = false; btn.textContent = 'Launch Session'; }
     }, () => {
-        alert('Location access denied');
+        alert('Location access denied. Please enable location to start class.');
         btn.disabled = false;
         btn.textContent = 'Launch Session';
     });
+}
+
+function openCreateClassModal() {
+    const modal = document.getElementById('createClassModal');
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+}
+
+function closeCreateClassModal() {
+    const modal = document.getElementById('createClassModal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+
+async function handleCreateClass(e) {
+    e.preventDefault();
+    const btn = document.getElementById('startClassBtn');
+    const subject = document.getElementById('createClassSubject').value;
+    const duration = document.querySelector('input[name="duration"]:checked').value;
+    const radiusEl = document.querySelector('input[name="radius"]:checked');
+    const radius = radiusEl ? radiusEl.value : 35;
+    const statusEl = document.getElementById('locationStatus');
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader" class="animate-spin w-4 h-4"></i> Capturing Location...';
+    lucide.createIcons();
+
+    if (statusEl) {
+        statusEl.innerHTML = '<div class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></div> Capturing GPS...';
+    }
+
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+        const payload = {
+            subject,
+            duration: parseInt(duration),
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            radius: parseInt(radius)
+        };
+
+        try {
+            const res = await fetch(`${API}/teacher/create-class`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                activeSession = data.session;
+                closeCreateClassModal();
+                updateSessionStatusUI(true);
+                // Switch to sessions page to see live feed
+                switchPage('sessions');
+                alert('Class session started successfully! 🚀');
+            } else {
+                alert(data.message || 'Failed to create class');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Server error creating class');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="play"></i> Start Class Session';
+            lucide.createIcons();
+            if (statusEl) statusEl.innerHTML = '<div class="w-2 h-2 rounded-full bg-slate-300"></div> Geolocation: Ready';
+        }
+    }, (err) => {
+        console.error(err);
+        alert('Location access denied. Please allow GPS access to start class.');
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="play"></i> Start Class Session';
+        lucide.createIcons();
+        if (statusEl) statusEl.innerHTML = '<div class="w-2 h-2 rounded-full bg-rose-400"></div> Location Error';
+    }, { enableHighAccuracy: true });
 }
 
 async function checkActiveSession() {
@@ -360,37 +446,41 @@ async function loadHistory() {
         const data = await res.json();
         if (data.success) {
             renderHistoryTable(data.records);
-            renderActivityFeed(data.records.slice(0, 10));
             renderLiveFeedList(data.records.slice(0, 20));
+            renderPastSessions(data.sessions);
             const avg = computeAverage(data.records);
             if (document.getElementById('statAvg')) document.getElementById('statAvg').textContent = `${avg}%`;
             
-            renderCompareChart();
             renderHeatmap(data.records);
+            renderAnalyticsChart(data.sessions, data.records);
         }
     } catch (err) { }
 }
 
-function renderActivityFeed(records) {
-    const box = document.getElementById('recentActivity');
-    if (!box) return;
-    if (records.length === 0) { box.innerHTML = '<p class="text-center text-slate-400 py-10 text-sm">No activity recorded.</p>'; return; }
-    box.innerHTML = records.map(r => `
-        <div class="flex items-center justify-between p-3 bg-slate-50/50 rounded-xl border border-slate-100">
-            <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded bg-white border flex items-center justify-center text-xs font-bold text-indigo-600">${r.user.fullName[0]}</div>
-                <div><p class="text-xs font-bold text-slate-800">${r.user.fullName}</p><p class="text-[9px] text-slate-400 font-bold uppercase">${r.subject}</p></div>
-            </div>
-            <div class="text-[10px] font-black text-emerald-500 uppercase">● Live</div>
-        </div>
-    `).join('');
-}
 
 function renderLiveFeedList(records) {
     const list = document.getElementById('liveFeed');
     if (!list) return;
     if (!activeSession) return;
-    list.innerHTML = records.map(r => `
+    
+    // Filter records for the current active session
+    const activeRecords = records.filter(r => r.session && (r.session._id ? r.session._id.toString() : r.session.toString()) === activeSession._id.toString());
+    
+    if (activeRecords.length === 0) {
+        list.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+                <div class="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center mb-3">
+                    <i data-lucide="loader" class="w-6 h-6 animate-spin text-indigo-600"></i>
+                </div>
+                <p class="text-sm font-bold text-slate-700">Waiting for Check-ins...</p>
+                <p class="text-xs text-slate-400 mt-1">Students will appear here as they verify location and scan their face.</p>
+            </div>
+        `;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+    }
+    
+    list.innerHTML = activeRecords.map(r => `
         <div class="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl shadow-sm">
             <div class="flex items-center gap-4">
                 <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">${r.user.fullName[0]}</div>
@@ -401,22 +491,75 @@ function renderLiveFeedList(records) {
     `).join('');
 }
 
+function renderPastSessions(sessions) {
+    const list = document.getElementById('pastSessionsList');
+    if (!list) return;
+    if (!sessions || sessions.length === 0) {
+        list.innerHTML = '<p class="text-center text-slate-400 py-10">No past sessions found.</p>';
+        return;
+    }
+
+    list.innerHTML = sessions.map(s => `
+        <div class="p-4 flex items-center justify-between hover:bg-slate-50 transition-all">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500">
+                    <i data-lucide="calendar"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-slate-900">${s.subject}</p>
+                    <p class="text-[10px] text-slate-400 font-medium">${new Date(s.startTime).toLocaleDateString()} • ${new Date(s.startTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - ${new Date(s.endTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                ${s.isActive ? '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase rounded">Active</span>' : '<span class="px-2 py-0.5 bg-slate-100 text-slate-400 text-[10px] font-black uppercase rounded">Ended</span>'}
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+            </div>
+        </div>
+    `).join('');
+    lucide.createIcons();
+}
+
 function computeAverage(records) {
     if (records.length === 0) return 0;
     return Math.round((records.filter(r => r.status === 'Present').length / records.length) * 100);
 }
 
 let chartInstance = null;
-function renderAnalyticsChart() {
+function renderAnalyticsChart(sessions = [], records = []) {
     const canvas = document.getElementById('mainChart');
     if (!canvas) return;
     if (chartInstance) chartInstance.destroy();
+
+    const data = [0, 0, 0, 0, 0];
+    if (sessions.length > 0) {
+        const countsByDay = [0, 0, 0, 0, 0];
+        const studentCount = allStudents.length || 1;
+
+        sessions.forEach(session => {
+            const day = new Date(session.startTime).getDay(); // 1 = Mon, ..., 5 = Fri
+            if (day >= 1 && day <= 5) {
+                const idx = day - 1;
+                // Count records for this specific session
+                const sessionRecords = records.filter(r => r.session && (r.session._id ? r.session._id.toString() : r.session.toString()) === session._id.toString());
+                const pct = (sessionRecords.length / studentCount) * 100;
+                data[idx] += pct;
+                countsByDay[idx]++;
+            }
+        });
+
+        for (let i = 0; i < 5; i++) {
+            if (countsByDay[i] > 0) {
+                data[i] = Math.round(data[i] / countsByDay[i]);
+            }
+        }
+    }
+
     chartInstance = new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
             labels: ['M', 'T', 'W', 'T', 'F'],
             datasets: [{
-                data: [65, 82, 75, 90, 88],
+                data: data,
                 borderColor: '#4f46e5',
                 backgroundColor: 'rgba(79, 70, 229, 0.05)',
                 borderWidth: 3,
@@ -433,43 +576,6 @@ function renderAnalyticsChart() {
             scales: { y: { display: false, beginAtZero: true, max: 100 }, x: { grid: { display: false }, ticks: { font: { weight: 'bold', size: 10 } } } }
         }
     });
-}
-
-let compareChartInstance = null;
-async function renderCompareChart() {
-    const canvas = document.getElementById('compareChart');
-    if (!canvas) return;
-    
-    try {
-        const res = await fetch(`${API}/teacher/subject-averages`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const data = await res.json();
-        if (!data.success) return;
-
-        if (compareChartInstance) compareChartInstance.destroy();
-        compareChartInstance = new Chart(canvas.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: data.averages.map(a => a.subject),
-                datasets: [{
-                    data: data.averages.map(a => a.average),
-                    backgroundColor: '#4f46e5',
-                    borderRadius: 8,
-                    barThickness: 20
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { 
-                    y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } },
-                    x: { grid: { display: false }, ticks: { font: { size: 10, weight: 'bold' } } }
-                }
-            }
-        });
-    } catch (err) { }
 }
 
 function renderHeatmap(records) {
@@ -537,18 +643,6 @@ async function viewStudentDetails(studentId) {
                 </div>
             `;
             
-            // Subjects
-            document.getElementById('modalSubjectList').innerHTML = data.stats.map(sub => `
-                <div class="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-xl">
-                    <span class="font-bold text-slate-700">${sub.subject}</span>
-                    <div class="flex items-center gap-3">
-                        <div class="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full bg-indigo-500 rounded-full" style="width: ${sub.percent}%"></div>
-                        </div>
-                        <span class="text-xs font-black text-slate-900">${sub.percent}%</span>
-                    </div>
-                </div>
-            `).join('');
             
             // History
             document.getElementById('modalStudentHistory').innerHTML = data.history.map(h => `
@@ -576,6 +670,21 @@ function closeStudentModal() {
 function renderHistoryTable(records) {
     const tbody = document.getElementById('historyTableBody');
     if (!tbody) return;
+    if (records.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="px-6 py-12 text-center text-slate-400">
+                    <div class="flex flex-col items-center justify-center gap-2 py-4">
+                        <i data-lucide="calendar-x" class="w-10 h-10 text-slate-300"></i>
+                        <p class="font-bold text-slate-500">No Attendance Records Yet</p>
+                        <p class="text-xs text-slate-400">Attendance records will be shown here once marked by students or created manually.</p>
+                    </div>
+                </td>
+            </tr>
+        `;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+    }
     tbody.innerHTML = records.map(r => `
         <tr class="hover:bg-slate-50 cursor-pointer group" onclick="viewStudentDetails('${r.user._id}')">
             <td class="px-6 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded bg-slate-100 flex items-center justify-center text-[10px] font-bold group-hover:bg-indigo-600 group-hover:text-white transition-all">${r.user.fullName[0]}</div><p class="text-xs font-bold group-hover:text-indigo-600 transition-all">${r.user.fullName}</p></div></td>
@@ -590,6 +699,19 @@ function renderHistoryTable(records) {
 function renderStudentDirectory(students) {
     const grid = document.getElementById('studentDatabaseGrid');
     if (!grid) return;
+    if (students.length === 0) {
+        grid.innerHTML = `
+            <div class="col-span-full bg-white rounded-2xl p-12 text-center border border-slate-100 shadow-sm flex flex-col items-center justify-center gap-3">
+                <div class="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-400 mx-auto">
+                    <i data-lucide="users" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">No Students Joined Yet</h3>
+                <p class="text-sm text-slate-400 max-w-sm mx-auto">Once students register for accounts, they will appear in this roster directory.</p>
+            </div>
+        `;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+    }
     grid.innerHTML = students.map(s => `
         <div class="stat-card flex flex-col items-center group">
             <div onclick="viewStudentDetails('${s._id}')" class="cursor-pointer flex flex-col items-center">
@@ -633,3 +755,8 @@ async function exportCSV() {
 window.closeStudentModal = closeStudentModal;
 window.viewStudentDetails = viewStudentDetails;
 window.exportCSV = exportCSV;
+window.openCreateClassModal = openCreateClassModal;
+window.closeCreateClassModal = closeCreateClassModal;
+window.switchPage = switchPage;
+window.selectForManual = selectForManual;
+window.endSession = endSession;

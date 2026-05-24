@@ -10,19 +10,17 @@ const AttendanceSessionSchema = new mongoose.Schema({
         type: String,
         required: true
     },
-    location: {
-        lat: {
-            type: Number,
-            required: true
-        },
-        lng: {
-            type: Number,
-            required: true
-        }
+    latitude: {
+        type: Number,
+        required: true
+    },
+    longitude: {
+        type: Number,
+        required: true
     },
     radius: {
         type: Number,
-        default: 100 // in meters
+        default: 35 // in meters
     },
     startTime: {
         type: Date,

@@ -5,7 +5,10 @@ module.exports = {
     "./student/*.html",
     "./teacher/*.html",
     "./admin/*.html",
-    "./js/**/*.js"
+    "./js/**/*.js",
+    "./student/js/**/*.js",
+    "./teacher/js/**/*.js",
+    "./admin/js/**/*.js"
   ],
   theme: {
     extend: {

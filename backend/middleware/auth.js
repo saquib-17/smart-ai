@@ -1,5 +1,8 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const axios = require('axios');
+
+const PYTHON_SERVICE_URL = 'http://localhost:8000';
 
 // Middleware to protect routes
 const protect = async (req, res, next) => {
@@ -22,12 +25,28 @@ const protect = async (req, res, next) => {
 // @access Private
 const enrollFace = async (req, res) => {
     try {
-        const { faceData } = req.body;
-        if (!faceData || !Array.isArray(faceData) || faceData.length !== 128) {
-            return res.status(400).json({ success: false, message: 'Invalid face data. Must be 128-element array.' });
+        const { image } = req.body;
+        if (!image) {
+            return res.status(400).json({ success: false, message: 'Image data is required.' });
         }
-        await User.findByIdAndUpdate(req.user._id, { faceData });
-        res.status(200).json({ success: true, message: 'Face enrolled successfully.' });
+
+        // Forward to Python service
+        try {
+            const pythonRes = await axios.post(`${PYTHON_SERVICE_URL}/register`, { image });
+            if (pythonRes.data.success) {
+                const faceData = pythonRes.data.encoding;
+                await User.findByIdAndUpdate(req.user._id, { faceData });
+                return res.status(200).json({ success: true, message: 'Face enrolled successfully via AI Engine.' });
+            } else {
+                return res.status(400).json({ success: false, message: 'AI Engine failed to process face.' });
+            }
+        } catch (err) {
+            console.error('Python Service Error:', err.response ? err.response.data : err.message);
+            const errMsg = err.response && err.response.data && err.response.data.detail
+                ? err.response.data.detail
+                : 'AI Engine is offline or processing failed.';
+            return res.status(500).json({ success: false, message: errMsg });
+        }
     } catch (error) {
         console.error(error);
         res.status(500).json({ success: false, message: 'Server error' });

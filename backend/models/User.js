@@ -27,6 +27,10 @@ const UserSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    isActive: {
+        type: Boolean,
+        default: true
+    },
     // Add face embedding data for later use
     faceData: {
         type: [Number], // array of numbers representing 128-d face descriptor

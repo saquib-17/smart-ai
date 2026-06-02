@@ -11,10 +11,10 @@ exports.getProfile = async (req, res) => {
         // In a full system, subjects would be in the DB. 
         // For this project, we'll return a standard set of subjects for the teacher.
         const subjects = [
-            'Machine Learning',
-            'Data Structures',
-            'Mathematics',
-            'Web Engineering'
+            'Artificial Intelligence',
+            'PHP Programming',
+            'Fundamentals of Data Science',
+            'Web Content Management',
         ];
         res.status(200).json({ success: true, user, subjects });
     } catch (err) {

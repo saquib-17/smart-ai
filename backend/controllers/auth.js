@@ -12,12 +12,23 @@ const Admin = require('../models/Admin');
 // @access  Public
 exports.register = async (req, res) => {
     try {
-        const { fullName, email, password, role } = req.body;
+        const { fullName, email, password, role, studentId } = req.body;
+
+        if (role === 'student' && !studentId) {
+            return res.status(400).json({ success: false, message: 'Student ID is required for students' });
+        }
 
         // Check if user exists
         let user = await User.findOne({ email });
         if (user) {
-            return res.status(400).json({ success: false, message: 'User already exists' });
+            return res.status(400).json({ success: false, message: 'User already exists with this email' });
+        }
+
+        if (role === 'student') {
+            const existingStudentId = await User.findOne({ studentId });
+            if (existingStudentId) {
+                return res.status(400).json({ success: false, message: 'Student ID already exists' });
+            }
         }
 
         // Prevent admin registration from this endpoint
@@ -34,6 +45,7 @@ exports.register = async (req, res) => {
             email,
             password: hashedPassword,
             role,
+            studentId: role === 'student' ? studentId : undefined,
             isVerified: true
         });
 
@@ -81,12 +93,21 @@ exports.verifyEmail = async (req, res) => {
 // @access  Public
 exports.login = async (req, res) => {
     try {
-        const { email, password, role } = req.body;
+        const { email, password, role, studentId } = req.body;
+
+        if (role === 'student' && !studentId) {
+            return res.status(400).json({ success: false, message: 'Student ID is required for students' });
+        }
 
         // Check if user exists
         const user = await User.findOne({ email }).select('+password');
         if (!user) {
             await logAction(email, 'unknown', 'Login', 'failed', 'Invalid credentials: User not found');
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        if (role === 'student' && user.studentId !== studentId) {
+            await logAction(user.fullName || email, user.role || 'unknown', 'Login', 'failed', 'Invalid credentials: Student ID mismatch');
             return res.status(401).json({ success: false, message: 'Invalid credentials' });
         }
 
@@ -130,7 +151,8 @@ exports.login = async (req, res) => {
                 id: user._id,
                 fullName: user.fullName,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                studentId: user.studentId
             }
         });
 

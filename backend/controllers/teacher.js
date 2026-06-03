@@ -173,7 +173,7 @@ exports.getHistory = async (req, res) => {
 
         // Get all attendance records for these sessions
         const records = await Attendance.find({ session: { $in: sessionIds } })
-            .populate('user', 'fullName email')
+            .populate('user', 'fullName email studentId')
             .sort({ createdAt: -1 });
 
         res.status(200).json({ success: true, sessions, records });
@@ -214,7 +214,7 @@ exports.manualMark = async (req, res) => {
 // @access  Private (Teacher)
 exports.getStudents = async (req, res) => {
     try {
-        const students = await User.find({ role: 'student' }).select('fullName email faceData');
+        const students = await User.find({ role: 'student' }).select('fullName email studentId faceData');
         res.status(200).json({ success: true, students });
     } catch (err) {
         res.status(500).json({ success: false, message: 'Server error' });

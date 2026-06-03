@@ -399,7 +399,7 @@ function renderSearchResults(results) {
         <div onclick="selectForManual('${s._id}', '${s.fullName}', '${s.email}')" class="p-3 bg-white border rounded-xl hover:border-indigo-500 cursor-pointer flex items-center justify-between group">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">${s.fullName[0]}</div>
-                <div><p class="text-sm font-bold text-slate-800">${s.fullName}</p><p class="text-[10px] text-slate-400">${s.email}</p></div>
+                <div><p class="text-sm font-bold text-slate-800">${s.fullName} <span class="font-normal text-slate-500">(${s.studentId || 'N/A'})</span></p><p class="text-[10px] text-slate-400">${s.email}</p></div>
             </div>
             <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 group-hover:text-indigo-500"></i>
         </div>
@@ -408,9 +408,13 @@ function renderSearchResults(results) {
 }
 
 function selectForManual(id, name, email) {
-    selectedStudent = { id, name, email };
+    const student = allStudents.find(s => s._id === id);
+    selectedStudent = { id, name, email, studentId: student ? student.studentId : '' };
     document.getElementById('manualMarkFormArea').classList.remove('hidden');
     document.getElementById('selectedStudentName').textContent = name;
+    if (document.getElementById('selectedStudentId')) {
+        document.getElementById('selectedStudentId').textContent = `(${selectedStudent.studentId || 'N/A'})`;
+    }
 }
 
 async function handleManualMarkSubmit(e) {
@@ -484,7 +488,7 @@ function renderLiveFeedList(records) {
         <div class="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl shadow-sm">
             <div class="flex items-center gap-4">
                 <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">${r.user.fullName[0]}</div>
-                <div><p class="text-sm font-bold text-slate-800">${r.user.fullName}</p><p class="text-[10px] text-slate-400 font-medium">Verified at ${new Date(r.createdAt).toLocaleTimeString()}</p></div>
+                <div><p class="text-sm font-bold text-slate-800">${r.user.fullName} <span class="font-normal text-xs text-slate-500">(${r.studentId || r.user.studentId || 'N/A'})</span></p><p class="text-[10px] text-slate-400 font-medium">Verified at ${new Date(r.createdAt).toLocaleTimeString()}</p></div>
             </div>
             <div class="px-2 py-1 bg-emerald-50 text-emerald-600 rounded text-[9px] font-bold uppercase">Signal Logged</div>
         </div>
@@ -621,6 +625,7 @@ async function viewStudentDetails(studentId) {
         if (data.success) {
             const s = data.student;
             document.getElementById('modalStudentName').textContent = s.fullName;
+            if (document.getElementById('modalStudentId')) document.getElementById('modalStudentId').textContent = `ID: ${s.studentId || 'N/A'}`;
             document.getElementById('modalStudentEmail').textContent = s.email;
             document.getElementById('modalStudentInitials').textContent = s.fullName[0];
             
@@ -687,7 +692,7 @@ function renderHistoryTable(records) {
     }
     tbody.innerHTML = records.map(r => `
         <tr class="hover:bg-slate-50 cursor-pointer group" onclick="viewStudentDetails('${r.user._id}')">
-            <td class="px-6 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded bg-slate-100 flex items-center justify-center text-[10px] font-bold group-hover:bg-indigo-600 group-hover:text-white transition-all">${r.user.fullName[0]}</div><p class="text-xs font-bold group-hover:text-indigo-600 transition-all">${r.user.fullName}</p></div></td>
+            <td class="px-6 py-4"><div class="flex items-center gap-3"><div class="w-8 h-8 rounded bg-slate-100 flex items-center justify-center text-[10px] font-bold group-hover:bg-indigo-600 group-hover:text-white transition-all">${r.user.fullName[0]}</div><div><p class="text-xs font-bold group-hover:text-indigo-600 transition-all">${r.user.fullName}</p><p class="text-[9px] text-slate-400">${r.studentId || r.user.studentId || 'N/A'}</p></div></div></td>
             <td class="px-6 py-4 text-xs font-bold text-slate-500">${r.subject}</td>
             <td class="px-6 py-4 text-[10px] font-medium text-slate-400">${new Date(r.createdAt).toLocaleString()}</td>
             <td class="px-6 py-4"><span class="px-3 py-1 rounded-full text-[9px] font-black uppercase ${r.status === 'Present' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}">${r.status}</span></td>
@@ -717,6 +722,7 @@ function renderStudentDirectory(students) {
             <div onclick="viewStudentDetails('${s._id}')" class="cursor-pointer flex flex-col items-center">
                 <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-all">${s.fullName[0]}</div>
                 <h4 class="font-bold text-sm text-slate-800 group-hover:text-indigo-600 transition-all">${s.fullName}</h4>
+                <p class="text-[10px] text-slate-500 font-bold mb-1">${s.studentId || 'N/A'}</p>
                 <p class="text-[10px] text-slate-400 font-bold uppercase mb-4">${s.email.substring(0, 20)}...</p>
             </div>
             <button onclick="switchPage('manual'); selectForManual('${s._id}', '${s.fullName}', '${s.email}')" class="w-full py-2 bg-slate-50 border rounded-lg text-[10px] font-black uppercase text-slate-500 hover:bg-slate-900 hover:text-white transition-all">Manual Entry</button>
@@ -733,10 +739,11 @@ async function exportCSV() {
         const data = await res.json();
         if (!data.success) return;
 
-        let csv = 'Student,Email,Subject,Date,Time,Status\n';
+        let csv = 'Student,Student ID,Email,Subject,Date,Time,Status\n';
         data.records.forEach(r => {
             const date = new Date(r.createdAt);
-            csv += `${r.user.fullName},${r.user.email},${r.subject},${date.toLocaleDateString()},${date.toLocaleTimeString()},${r.status}\n`;
+            const sid = r.studentId || r.user.studentId || 'N/A';
+            csv += `${r.user.fullName},${sid},${r.user.email},${r.subject},${date.toLocaleDateString()},${date.toLocaleTimeString()},${r.status}\n`;
         });
 
         const blob = new Blob([csv], { type: 'text/csv' });

@@ -156,6 +156,7 @@ async function loadUserProfile() {
             // Populate Read-Only display fields
             const fields = {
                 'displayFullName': user.fullName || 'Student',
+                'displayStudentId': user.studentId || '—',
                 'displayEmail': user.email || '—',
                 'displayPhone': user.phone || 'N/A',
                 'displayDept': user.department || 'N/A'
@@ -366,7 +367,7 @@ async function loadActiveSessions() {
 function updateAttendanceSubjectSync() {
     const subjectSelect = document.getElementById('attendanceSubject');
     if (!subjectSelect) return;
-    
+
     // Clear and re-populate based on active sessions
     if (activeSessions.length > 0) {
         subjectSelect.innerHTML = activeSessions.map(s => `<option value="${s.subject}">${s.subject} (Live)</option>`).join('');
@@ -508,14 +509,14 @@ async function checkGPS() {
         details.textContent = 'Wait for teacher to start attendance';
         ring.className = 'w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 shrink-0';
         ring.innerHTML = '<i data-lucide="alert-circle" class="w-5 h-5"></i>';
-        
+
         const alreadyMarkedCard = document.getElementById('alreadyMarkedCard');
         if (alreadyMarkedCard) alreadyMarkedCard.classList.add('hidden');
         if (markBtn) {
             markBtn.disabled = true;
             markBtn.classList.remove('hidden');
         }
-        
+
         lucide.createIcons();
         return;
     }
@@ -528,19 +529,19 @@ async function checkGPS() {
         details.textContent = 'No further verification needed.';
         ring.className = 'w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0';
         ring.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i>';
-        
+
         if (alreadyMarkedCard) alreadyMarkedCard.classList.remove('hidden');
         if (markBtn) {
             markBtn.disabled = true;
             markBtn.classList.add('hidden');
         }
-        
+
         // Highlight step 2 as completed
         step2Container.classList.remove('opacity-60');
         step2Num.className = 'w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold shrink-0';
         step2Bar.className = 'absolute top-0 left-0 w-1 h-full bg-emerald-500';
         document.getElementById('markHint').textContent = 'You have already marked your attendance for this class.';
-        
+
         lucide.createIcons();
         return;
     } else {
@@ -570,11 +571,11 @@ async function checkGPS() {
         const { latitude, longitude, accuracy } = pos.coords;
         currentLat = latitude;
         currentLng = longitude;
-        
+
         try {
             const res = await fetch(`${API}/attendance/validate-location`, {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
                 },
@@ -585,7 +586,7 @@ async function checkGPS() {
                 })
             });
             const data = await res.json();
-            
+
             details.textContent = `Distance: ${data.distance}m (Accuracy: ±${accuracy.toFixed(0)}m)`;
 
             if (data.success) {
@@ -663,20 +664,20 @@ function cosineSimilarity(v1, v2) {
 function showSuccessPopup(subject, timeStr, dateStr) {
     const popup = document.getElementById('attendanceSuccessPopup');
     if (!popup) return;
-    
+
     document.getElementById('popupSubject').textContent = subject;
     document.getElementById('popupDate').textContent = dateStr;
     document.getElementById('popupTime').textContent = timeStr;
-    
+
     popup.classList.remove('opacity-0', 'pointer-events-none');
     const content = popup.querySelector('.transform');
     if (content) {
         content.classList.remove('scale-90');
         content.classList.add('scale-100');
     }
-    
+
     if (typeof lucide !== 'undefined') lucide.createIcons();
-    
+
     // Auto-close after 4.5 seconds
     setTimeout(() => {
         closeSuccessPopup();
@@ -686,7 +687,7 @@ function showSuccessPopup(subject, timeStr, dateStr) {
 function closeSuccessPopup() {
     const popup = document.getElementById('attendanceSuccessPopup');
     if (!popup) return;
-    
+
     popup.classList.add('opacity-0', 'pointer-events-none');
     const content = popup.querySelector('.transform');
     if (content) {
@@ -716,12 +717,28 @@ async function verifyAndMark() {
         }
 
         // 2. Capture frame from video to Base64
+        // const canvas = document.createElement('canvas');
+        // canvas.width = video.videoWidth;
+        // canvas.height = video.videoHeight;
+        // const ctx = canvas.getContext('2d');
+        // ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        // const imageBase64 = canvas.toDataURL('image/jpeg', 0.8);
         const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+
+        canvas.width = 640;
+        canvas.height = 480;
+
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const imageBase64 = canvas.toDataURL('image/jpeg', 0.8);
+
+        ctx.drawImage(
+            video,
+            0,
+            0,
+            640,
+            480
+        );
+
+        const imageBase64 = canvas.toDataURL('image/jpeg', 0.7);
 
         // 3. Get selected subject and active session
         const subject = document.getElementById('attendanceSubject').value;
@@ -736,9 +753,9 @@ async function verifyAndMark() {
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
             body: JSON.stringify({ image: imageBase64 })
         });
-        
+
         const extractData = await extractRes.json();
-        
+
         if (!extractData.success) {
             msg.textContent = extractData.message || 'Face extraction failed.';
             msg.className = 'text-center text-xs mt-3 font-medium text-rose-500';
@@ -777,7 +794,7 @@ async function verifyAndMark() {
         });
 
         const markData = await markRes.json();
-        
+
         if (markData.success) {
             document.getElementById('scanOverlay').classList.remove('hidden');
             setTimeout(() => document.getElementById('successIcon').classList.add('scale-100'), 50);
@@ -788,23 +805,23 @@ async function verifyAndMark() {
 
             // Success Animation
             document.getElementById('successIcon').classList.add('scale-110', 'text-emerald-500');
-            
+
             // Mark session as marked locally
             if (session) {
                 session.alreadyMarked = true;
             }
-            
+
             // Trigger checkGPS to update main view (hides "Mark Attendance" button)
             checkGPS();
-            
+
             // Refresh records table
             await loadAttendanceRecords();
-            
+
             // Format time and date for popup
             const timeObj = new Date(markData.data.time);
             const timeStr = timeObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             const dateStr = timeObj.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            
+
             setTimeout(() => {
                 closeFaceModal();
                 showSuccessPopup(markData.data.subject, timeStr, dateStr);
@@ -835,15 +852,15 @@ function startEnrollCamera() {
     const msg = document.getElementById('enrollMsg');
 
     if (placeholder) placeholder.style.display = 'none';
-    
+
     navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
         enrollStream = stream;
         if (video) video.srcObject = stream;
-        
+
         if (cameraOnBtn) cameraOnBtn.disabled = true;
         if (cameraOffBtn) cameraOffBtn.disabled = false;
         if (captureBtn) captureBtn.disabled = false;
-        
+
         if (msg) {
             msg.textContent = 'Camera Active. Position face clearly.';
             msg.className = 'text-center text-xs mt-3 font-semibold text-indigo-600';
@@ -872,7 +889,7 @@ function stopEnrollCamera() {
         });
         enrollStream = null;
     }
-    
+
     if (video) {
         video.srcObject = null;
     }
@@ -881,7 +898,7 @@ function stopEnrollCamera() {
     if (cameraOnBtn) cameraOnBtn.disabled = false;
     if (cameraOffBtn) cameraOffBtn.disabled = true;
     if (captureBtn) captureBtn.disabled = true;
-    
+
     if (msg) {
         msg.textContent = 'Camera Off';
         msg.className = 'text-center text-xs mt-3 font-medium text-slate-500';
@@ -899,12 +916,28 @@ async function captureAndEnroll() {
 
     try {
         // 1. Capture frame from video to Base64
+        // const canvas = document.createElement('canvas');
+        // canvas.width = video.videoWidth;
+        // canvas.height = video.videoHeight;
+        // const ctx = canvas.getContext('2d');
+        // ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        // const imageBase64 = canvas.toDataURL('image/jpeg', 0.9);
         const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+
+        canvas.width = 640;
+        canvas.height = 480;
+
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const imageBase64 = canvas.toDataURL('image/jpeg', 0.9);
+
+        ctx.drawImage(
+            video,
+            0,
+            0,
+            640,
+            480
+        );
+
+        const imageBase64 = canvas.toDataURL('image/jpeg', 0.7);
 
         msg.textContent = 'AI Engine: Extracting unique face features...';
         msg.className = 'text-center text-xs mt-3 font-medium text-indigo-600';
@@ -921,7 +954,7 @@ async function captureAndEnroll() {
             msg.textContent = 'Face Smart-Enrolled successfully!';
             msg.className = 'text-center text-xs mt-3 font-semibold text-emerald-600';
             btn.textContent = 'Enrolled!';
-            
+
             const badge = document.getElementById('faceIdBadge');
             if (badge) {
                 badge.textContent = 'Enrolled \u2714';
@@ -1029,7 +1062,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
             document.getElementById('navName').textContent = data.user.fullName;
             const navAvatarImg = document.getElementById('navAvatarImg');
             const navInitials = document.getElementById('navInitials');
-            
+
             if (data.user.profileImage) {
                 if (navAvatarImg) {
                     navAvatarImg.src = data.user.profileImage;

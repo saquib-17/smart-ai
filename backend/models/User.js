@@ -5,6 +5,11 @@ const UserSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    studentId: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
     email: {
         type: String,
         required: true,

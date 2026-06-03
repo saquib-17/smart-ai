@@ -8,14 +8,11 @@
     <meta name="description" content="Enter the verification code sent to your email to reset your SmartAI password." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
 
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-    <!-- Tailwind CSS Styles (From CLI) -->
-    <link rel="stylesheet" href="css/style.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
 
     <style>
         @keyframes fadeInUp {
@@ -75,18 +72,13 @@
     </style>
 </head>
 
-<body
-    class="bg-slate-50 lg:bg-[#F8FAFC] flex flex-col items-center justify-start font-inter min-h-screen m-0 overflow-x-hidden overflow-y-auto w-full relative">
+<body class="bg-slate-50 lg:bg-[#F8FAFC] flex flex-col items-center justify-start font-inter min-h-screen m-0 overflow-x-hidden overflow-y-auto w-full relative">
 
-    <div
-        class="absolute inset-0 bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] bg-[size:30px_30px] z-0 pointer-events-none">
-    </div>
+    <div class="absolute inset-0 bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] bg-[size:30px_30px] z-0 pointer-events-none"></div>
 
-    <!-- Top Logo -->
     <div class="w-full flex items-center justify-center lg:justify-start lg:px-10 py-6 shrink-0 relative z-50">
         <a href="index.html" class="flex items-center gap-2.5 no-underline">
-            <div
-                class="w-[30px] h-[30px] lg:w-[38px] lg:h-[38px] rounded-lg bg-gradient-to-br from-indigo-600 to-indigo-400 flex items-center justify-center text-[0.9rem] lg:text-[1.1rem] shadow-lg shadow-indigo-600/30 text-white">
+            <div class="w-[30px] h-[30px] lg:w-[38px] lg:h-[38px] rounded-lg bg-gradient-to-br from-indigo-600 to-indigo-400 flex items-center justify-center text-[0.9rem] lg:text-[1.1rem] shadow-lg shadow-indigo-600/30 text-white">
                 🧠</div>
             <span class="text-[1.1rem] lg:text-[1.375rem] font-extrabold text-slate-900 tracking-tight">SmartAI</span>
         </a>
@@ -94,15 +86,11 @@
 
     <div class="relative w-full flex-1 flex flex-col items-center justify-center pb-10 z-10 px-0 lg:px-4">
 
-        <!-- Main container -->
-        <div class="bg-white rounded-none lg:rounded-[20px] shadow-none lg:shadow-[0_20px_60px_rgba(0,0,0,0.08),0_4px_16px_rgba(0,0,0,0.04)] relative overflow-hidden w-full lg:w-[1000px] xl:w-[1100px] max-w-full lg:max-w-[calc(100vw-2rem)] min-h-[calc(100vh-100px)] lg:min-h-[580px] border-none lg:border lg:border-slate-200 shrink-0 flex flex-col lg:flex-row"
-            id="authContainer">
+        <div class="bg-white rounded-none lg:rounded-[20px] shadow-none lg:shadow-[0_20px_60px_rgba(0,0,0,0.08),0_4px_16px_rgba(0,0,0,0.04)] relative overflow-hidden w-full lg:w-[1000px] xl:w-[1100px] max-w-full lg:max-w-[calc(100vw-2rem)] min-h-[calc(100vh-100px)] lg:min-h-[580px] border-none lg:border lg:border-slate-200 shrink-0 flex flex-col lg:flex-row" id="authContainer">
 
-            <!-- Form Panel -->
             <div class="w-full lg:w-1/2 flex items-center justify-center px-[30px] lg:px-[50px] py-[40px] lg:py-0">
                 <div class="w-full max-w-[400px]">
 
-                    <!-- Icon -->
                     <div class="flex justify-center mb-6 animate-fade-in-up">
                         <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-100 to-indigo-50 flex items-center justify-center text-3xl shadow-sm" style="animation: pulse-ring 2s ease-in-out infinite;">
                             📨
@@ -113,9 +101,8 @@
                     <p class="text-[0.875rem] text-slate-500 text-center mb-2 animate-fade-in-up animate-delay-200">We've sent a 6-digit code to</p>
                     <p class="text-[0.875rem] text-indigo-600 font-semibold text-center mb-6 animate-fade-in-up animate-delay-200" id="displayEmail">your email</p>
 
-                    <form id="verifyOtpForm" class="flex flex-col items-center gap-6 animate-fade-in-up animate-delay-300">
+                    <form id="verifyOtpForm" class="flex flex-col items-center gap-6 animate-fade-in-up animate-delay-300 w-full">
 
-                        <!-- OTP Input Boxes -->
                         <div class="flex gap-3 justify-center" id="otpContainer">
                             <input type="text" maxlength="1" class="otp-input" data-index="0" inputmode="numeric" pattern="[0-9]" autocomplete="one-time-code" />
                             <input type="text" maxlength="1" class="otp-input" data-index="1" inputmode="numeric" pattern="[0-9]" />
@@ -125,17 +112,17 @@
                             <input type="text" maxlength="1" class="otp-input" data-index="5" inputmode="numeric" pattern="[0-9]" />
                         </div>
 
-                        <!-- Timer -->
-                        <div class="text-center">
+                        <div class="text-center" id="timerContainer">
                             <p class="text-[0.8125rem] text-slate-500" id="timerText">
                                 Code expires in <span class="countdown-timer font-bold text-indigo-600" id="countdown">05:00</span>
                             </p>
                         </div>
 
-                        <button class="btn-primary" type="submit" id="verifyOtpBtn">Verify Code</button>
+                        <button class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-600/20 transition-all duration-200 text-sm focus:outline-none focus:ring-4 focus:ring-indigo-100 flex justify-center items-center gap-2" type="submit" id="verifyOtpBtn">
+                            Verify Code
+                        </button>
                     </form>
 
-                    <!-- Resend -->
                     <div class="mt-5 text-center animate-fade-in-up animate-delay-300">
                         <p class="text-[0.8125rem] text-slate-500">
                             Didn't receive the code?
@@ -154,7 +141,6 @@
                 </div>
             </div>
 
-            <!-- Overlay Panel (Desktop Only) -->
             <div class="hidden lg:flex w-1/2 overlay text-white items-center justify-center relative rounded-r-[20px]">
                 <div class="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.1)_1px,transparent_1px)] bg-[size:24px_24px] z-[1]"></div>
                 <div class="relative z-[2] flex flex-col items-center justify-center px-[60px] text-center">
@@ -166,15 +152,15 @@
                     <div class="flex flex-col gap-4 mt-2 w-full max-w-[260px]">
                         <div class="flex items-center gap-3 text-white/70 text-sm">
                             <span class="text-lg">1️⃣</span>
-                            <span>Open your email inbox</span>
+                            <span class="text-left">Open your email inbox</span>
                         </div>
                         <div class="flex items-center gap-3 text-white/70 text-sm">
                             <span class="text-lg">2️⃣</span>
-                            <span>Find the SmartAI email</span>
+                            <span class="text-left">Find the SmartAI email</span>
                         </div>
                         <div class="flex items-center gap-3 text-white/70 text-sm">
                             <span class="text-lg">3️⃣</span>
-                            <span>Enter the 6-digit code</span>
+                            <span class="text-left">Enter the 6-digit code</span>
                         </div>
                     </div>
                 </div>
@@ -185,10 +171,10 @@
 
     <script>
         const API_BASE = 'http://localhost:5000/api/auth';
-        const resetEmail = sessionStorage.getItem('smartai_reset_email');
+        const resetEmail = sessionStorage.getItem('smartai_reset_email') || 'testuser@example.com'; // Fallback added for preview staging
 
         // Redirect if no email stored
-        if (!resetEmail) {
+        if (!resetEmail && window.location.hostname !== 'localhost') {
             window.location.href = 'forgot-password.html';
         }
 
@@ -223,8 +209,8 @@
         // ── Loading state ─────────────────────────────────────────
         function setLoading(btn, loading) {
             if (loading) {
-                btn.dataset.original = btn.textContent;
-                btn.innerHTML = '<span class="inline-flex items-center gap-2"><svg class="animate-spin w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>Verifying...</span>';
+                btn.dataset.original = btn.textContent.trim();
+                btn.innerHTML = '<svg class="animate-spin w-5 h-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>Verifying...';
                 btn.disabled = true;
                 btn.style.opacity = '0.7';
             } else {
@@ -280,28 +266,38 @@
 
         // ── Countdown Timer ───────────────────────────────────────
         let timeLeft = 300; // 5 minutes
-        const countdownEl = document.getElementById('countdown');
-        const timerTextEl = document.getElementById('timerText');
+        let timerInterval;
         const resendBtn = document.getElementById('resendBtn');
 
-        function updateTimer() {
-            const minutes = Math.floor(timeLeft / 60);
-            const seconds = timeLeft % 60;
-            countdownEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                const countdownEl = document.getElementById('countdown');
+                
+                if (countdownEl) {
+                    const minutes = Math.floor(timeLeft / 60);
+                    const seconds = timeLeft % 60;
+                    countdownEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                    
+                    if (timeLeft <= 60) {
+                        countdownEl.classList.remove('text-indigo-600');
+                        countdownEl.classList.add('text-red-500');
+                    }
+                }
 
-            if (timeLeft <= 0) {
-                clearInterval(timerInterval);
-                timerTextEl.innerHTML = '<span class="text-red-500 font-semibold">Code expired!</span>';
-                resendBtn.disabled = false;
-            } else if (timeLeft <= 60) {
-                countdownEl.classList.remove('text-indigo-600');
-                countdownEl.classList.add('text-red-500');
-            }
-            timeLeft--;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    const timerContainer = document.getElementById('timerContainer');
+                    if (timerContainer) {
+                        timerContainer.innerHTML = '<p class="text-[0.8125rem] text-red-500 font-semibold">Code expired!</p>';
+                    }
+                    resendBtn.disabled = false;
+                }
+            }, 1000);
         }
 
-        let timerInterval = setInterval(updateTimer, 1000);
-        updateTimer();
+        startTimer();
 
         // ── Resend OTP ────────────────────────────────────────────
         resendBtn.addEventListener('click', async () => {
@@ -315,13 +311,16 @@
                 const data = await res.json();
                 if (res.ok) {
                     showToast('✅ New OTP sent to your email!', 'success');
-                    // Reset timer
+                    
+                    // Safely rebuild timer structure to avoid broken reference errors
                     timeLeft = 300;
-                    countdownEl.classList.remove('text-red-500');
-                    countdownEl.classList.add('text-indigo-600');
-                    timerTextEl.innerHTML = 'Code expires in <span class="countdown-timer font-bold text-indigo-600" id="countdown">05:00</span>';
-                    clearInterval(timerInterval);
-                    timerInterval = setInterval(updateTimer, 1000);
+                    document.getElementById('timerContainer').innerHTML = `
+                        <p class="text-[0.8125rem] text-slate-500" id="timerText">
+                            Code expires in <span class="countdown-timer font-bold text-indigo-600" id="countdown">05:00</span>
+                        </p>
+                    `;
+                    startTimer();
+                    
                     // Clear inputs
                     otpInputs.forEach(i => { i.value = ''; i.classList.remove('filled'); });
                     otpInputs[0].focus();

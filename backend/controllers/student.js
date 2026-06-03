@@ -42,7 +42,8 @@ exports.updateProfile = async (req, res) => {
                 department: user.department,
                 semester: user.semester,
                 profileImage: user.profileImage,
-                role: user.role
+                role: user.role,
+                studentId: user.studentId
             }
         });
     } catch (err) {
@@ -348,9 +349,13 @@ exports.markAttendance = async (req, res) => {
             });
         }
 
+        const student = await User.findById(req.user.id);
+
         // Create attendance record
         const attendance = new Attendance({
             user: req.user.id,
+            studentId: student.studentId,
+            studentName: student.fullName,
             session: sessionId,
             subject: session.subject,
             department: session.department,

@@ -98,6 +98,8 @@ exports.markAttendance = async (req, res) => {
         // 7. Step 6: Save attendance
         const attendance = await Attendance.create({
             user: req.user._id,
+            studentId: user.studentId,
+            studentName: user.fullName,
             subject: session.subject,
             session: sessionId,
             status: 'Present',

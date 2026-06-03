@@ -6,6 +6,12 @@ const AttendanceSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
+    studentId: {
+        type: String
+    },
+    studentName: {
+        type: String
+    },
     subject: {
         type: String,
         required: true

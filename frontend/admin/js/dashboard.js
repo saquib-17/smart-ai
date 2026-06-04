@@ -40,10 +40,10 @@ function drawTrendChart(trendData) {
     new Chart(ctx, {
         type: 'line',
         data: {
-            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            labels: trendData.labels,
             datasets: [{
                 label: 'Attendance Rate %',
-                data: trendData,
+                data: trendData.data,
                 borderColor: '#4F46E5', // Indigo 600
                 backgroundColor: 'rgba(79, 70, 229, 0.1)',
                 borderWidth: 3,
@@ -89,10 +89,10 @@ function drawTeacherChart(teacherData) {
     new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: ['Prof. Sarah', 'Dr. James', 'Prof. Miller', 'Dr. Davis', 'Prof. Wilson'],
+            labels: teacherData.labels,
             datasets: [{
                 label: 'Classes Conducted',
-                data: teacherData,
+                data: teacherData.data,
                 backgroundColor: '#10B981', // Emerald 500
                 borderRadius: 6
             }]
@@ -110,9 +110,9 @@ function drawSubjectChart(subjectData) {
     new Chart(ctx, {
         type: 'doughnut',
         data: {
-            labels: ['Machine Learning', 'Cloud Computing', 'Web Programming', 'Security', 'Database Systems'],
+            labels: subjectData.labels,
             datasets: [{
-                data: subjectData,
+                data: subjectData.data,
                 backgroundColor: [
                     '#4F46E5', // Indigo
                     '#3B82F6', // Blue
@@ -137,10 +137,10 @@ function drawMonthlyChart(monthlyData) {
     new Chart(ctx, {
         type: 'line',
         data: {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+            labels: monthlyData.labels,
             datasets: [{
                 label: 'Monthly Compliance %',
-                data: monthlyData,
+                data: monthlyData.data,
                 borderColor: '#10B981',
                 backgroundColor: 'rgba(16, 185, 129, 0.05)',
                 borderWidth: 3,

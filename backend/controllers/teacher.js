@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
 const AttendanceSession = require('../models/AttendanceSession');
+const logAction = require('../utils/logger');
 
 // @desc    Get teacher profile and assigned subjects
 // @route   GET /api/teacher/profile
@@ -118,6 +119,11 @@ exports.createClass = async (req, res) => {
             isActive: true
         });
 
+        const teacherDoc = await User.findById(req.user.id);
+        if (teacherDoc) {
+            await logAction(teacherDoc.fullName, 'teacher', 'Create Session', 'success', `Created session for ${subject}`);
+        }
+
         res.status(200).json({ success: true, message: 'Class session created!', session });
     } catch (err) {
         console.error('Create class error:', err);
@@ -155,7 +161,13 @@ exports.getActiveSession = async (req, res) => {
 exports.endSession = async (req, res) => {
     try {
         const { sessionId } = req.body;
-        await AttendanceSession.findByIdAndUpdate(sessionId, { isActive: false });
+        const session = await AttendanceSession.findByIdAndUpdate(sessionId, { isActive: false });
+        
+        const teacherDoc = await User.findById(req.user.id);
+        if (teacherDoc && session) {
+            await logAction(teacherDoc.fullName, 'teacher', 'End Session', 'success', `Ended session for ${session.subject}`);
+        }
+        
         res.status(200).json({ success: true, message: 'Session ended' });
     } catch (err) {
         res.status(500).json({ success: false, message: 'Server error ending session' });

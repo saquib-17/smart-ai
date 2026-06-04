@@ -13,6 +13,7 @@ const Admin = require('../models/Admin');
 exports.register = async (req, res) => {
     try {
         const { fullName, email, password, role, studentId } = req.body;
+        const normalizedStudentId = studentId?.trim().toUpperCase();
 
         if (role === 'student' && !studentId) {
             return res.status(400).json({ success: false, message: 'Student ID is required for students' });
@@ -25,7 +26,7 @@ exports.register = async (req, res) => {
         }
 
         if (role === 'student') {
-            const existingStudentId = await User.findOne({ studentId });
+            const existingStudentId = await User.findOne({ studentId: normalizedStudentId });
             if (existingStudentId) {
                 return res.status(400).json({ success: false, message: 'Student ID already exists' });
             }
@@ -45,7 +46,7 @@ exports.register = async (req, res) => {
             email,
             password: hashedPassword,
             role,
-            studentId: role === 'student' ? studentId : undefined,
+            studentId: role === 'student' ? normalizedStudentId : undefined,
             isVerified: true
         });
 
@@ -95,6 +96,8 @@ exports.login = async (req, res) => {
     try {
         const { email, password, role, studentId } = req.body;
 
+        const normalizedStudentId = studentId?.trim().toUpperCase();
+
         if (role === 'student' && !studentId) {
             return res.status(400).json({ success: false, message: 'Student ID is required for students' });
         }
@@ -106,7 +109,7 @@ exports.login = async (req, res) => {
             return res.status(401).json({ success: false, message: 'Invalid credentials' });
         }
 
-        if (role === 'student' && user.studentId !== studentId) {
+        if (role === 'student' && user.studentId !== normalizedStudentId) {
             await logAction(user.fullName || email, user.role || 'unknown', 'Login', 'failed', 'Invalid credentials: Student ID mismatch');
             return res.status(401).json({ success: false, message: 'Invalid credentials' });
         }

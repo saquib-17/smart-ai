@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const axios = require('axios');
+const logAction = require('../utils/logger');
 
 const PYTHON_SERVICE_URL = 'http://localhost:8000';
 
@@ -36,6 +37,7 @@ const enrollFace = async (req, res) => {
             if (pythonRes.data.success) {
                 const faceData = pythonRes.data.encoding;
                 await User.findByIdAndUpdate(req.user._id, { faceData });
+                await logAction(req.user.fullName, 'student', 'Face Enroll', 'success', 'Enrolled face via AI Engine');
                 return res.status(200).json({ success: true, message: 'Face enrolled successfully via AI Engine.' });
             } else {
                 return res.status(400).json({ success: false, message: 'AI Engine failed to process face.' });

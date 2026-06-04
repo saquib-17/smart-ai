@@ -130,15 +130,160 @@ exports.getAnalytics = async (req, res) => {
         const presentRecords = await Attendance.countDocuments({ status: 'Present' });
         const overallAttendancePct = totalRecords > 0 ? Math.round((presentRecords / totalRecords) * 100) : 0;
 
-        // Dynamic Chart Feeds (Mock summaries for Chart.js)
-        const trends = [65, 78, 72, 85, 89, 90, 92]; // Weekly Trends
+        // Dynamic Chart Feeds (Aggregations)
+        
+        // 1. Weekly Trends (Last 7 Days)
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        sevenDaysAgo.setHours(0, 0, 0, 0);
+
+        const weeklyAgg = await Attendance.aggregate([
+            { $match: { createdAt: { $gte: sevenDaysAgo } } },
+            { $group: {
+                _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+                total: { $sum: 1 },
+                present: { $sum: { $cond: [{ $eq: ["$status", "Present"] }, 1, 0] } }
+            }}
+        ]);
+        
+        let trendsLabels = [];
+        let trendsData = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dateStr = d.toISOString().split('T')[0];
+            const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+            trendsLabels.push(dayName);
+            const found = weeklyAgg.find(x => x._id === dateStr);
+            const pct = found && found.total > 0 ? Math.round((found.present / found.total) * 100) : 0;
+            trendsData.push(pct);
+        }
+
+        // 2. Department Wise
+        const deptAgg = await User.aggregate([
+            { $match: { role: 'student', department: { $ne: '' } } },
+            { $lookup: {
+                from: 'attendances',
+                localField: '_id',
+                foreignField: 'user',
+                as: 'attendances'
+            }},
+            { $unwind: { path: "$attendances", preserveNullAndEmptyArrays: true } },
+            { $group: {
+                _id: "$department",
+                total: { $sum: { $cond: [{ $ifNull: ["$attendances._id", false] }, 1, 0] } },
+                present: { $sum: { $cond: [{ $eq: ["$attendances.status", "Present"] }, 1, 0] } }
+            }},
+            { $project: {
+                dept: "$_id",
+                pct: { $cond: [{ $gt: ["$total", 0] }, { $round: [{ $multiply: [{ $divide: ["$present", "$total"] }, 100] }, 0] }, 0] }
+            }}
+        ]);
         const deptWise = {
-            labels: ['Computer Science', 'Information Science', 'Electronics', 'Mechanical', 'Civil'],
-            data: [88, 85, 78, 70, 75]
+            labels: deptAgg.length > 0 ? deptAgg.map(d => d.dept || 'Unknown') : ['No Data'],
+            data: deptAgg.length > 0 ? deptAgg.map(d => d.pct) : [0]
         };
-        const teacherActivity = [12, 19, 3, 5, 2];
-        const subjectWise = [80, 85, 90, 75, 60];
-        const monthlyReport = [70, 72, 75, 78, 82, 85];
+
+        // 3. Teacher Activity
+        const teacherAgg = await AttendanceSession.aggregate([
+            { $group: { _id: "$teacher", count: { $sum: 1 } } },
+            { $lookup: { from: "users", localField: "_id", foreignField: "_id", as: "teacherDoc" } },
+            { $unwind: "$teacherDoc" },
+            { $sort: { count: -1 } },
+            { $limit: 5 }
+        ]);
+        const teacherActivity = {
+            labels: teacherAgg.length > 0 ? teacherAgg.map(t => t.teacherDoc.fullName) : ['No Data'],
+            data: teacherAgg.length > 0 ? teacherAgg.map(t => t.count) : [0]
+        };
+
+        // 4. Subject Wise
+        const subjectAgg = await Attendance.aggregate([
+            { $group: { 
+                _id: "$subject", 
+                total: { $sum: 1 },
+                present: { $sum: { $cond: [{ $eq: ["$status", "Present"] }, 1, 0] } }
+            }},
+            { $project: {
+                subject: "$_id",
+                pct: { $cond: [{ $gt: ["$total", 0] }, { $round: [{ $multiply: [{ $divide: ["$present", "$total"] }, 100] }, 0] }, 0] }
+            }},
+            { $sort: { pct: -1 } },
+            { $limit: 5 }
+        ]);
+        const subjectWise = {
+            labels: subjectAgg.length > 0 ? subjectAgg.map(s => s.subject) : ['No Data'],
+            data: subjectAgg.length > 0 ? subjectAgg.map(s => s.pct) : [0]
+        };
+
+        // 5. Monthly Report
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+        sixMonthsAgo.setDate(1);
+        sixMonthsAgo.setHours(0,0,0,0);
+
+        const monthlyAgg = await Attendance.aggregate([
+            { $match: { createdAt: { $gte: sixMonthsAgo } } },
+            { $group: {
+                _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+                total: { $sum: 1 },
+                present: { $sum: { $cond: [{ $eq: ["$status", "Present"] }, 1, 0] } }
+            }}
+        ]);
+        
+        let monthlyLabels = [];
+        let monthlyData = [];
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date();
+            d.setMonth(d.getMonth() - i);
+            const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const monthName = d.toLocaleDateString('en-US', { month: 'short' });
+            monthlyLabels.push(monthName);
+            const found = monthlyAgg.find(x => x._id === monthStr);
+            const pct = found && found.total > 0 ? Math.round((found.present / found.total) * 100) : 0;
+            monthlyData.push(pct);
+        }
+        const monthlyReport = { labels: monthlyLabels, data: monthlyData };
+
+        // 6. Semester Chart (for Analytics page)
+        const semAgg = await User.aggregate([
+            { $match: { role: 'student', semester: { $ne: '' } } },
+            { $lookup: {
+                from: 'attendances',
+                localField: '_id',
+                foreignField: 'user',
+                as: 'attendances'
+            }},
+            { $unwind: { path: "$attendances", preserveNullAndEmptyArrays: true } },
+            { $group: {
+                _id: "$semester",
+                total: { $sum: { $cond: [{ $ifNull: ["$attendances._id", false] }, 1, 0] } },
+                present: { $sum: { $cond: [{ $eq: ["$attendances.status", "Present"] }, 1, 0] } }
+            }},
+            { $project: {
+                sem: "$_id",
+                pct: { $cond: [{ $gt: ["$total", 0] }, { $round: [{ $multiply: [{ $divide: ["$present", "$total"] }, 100] }, 0] }, 0] }
+            }},
+            { $sort: { sem: 1 } }
+        ]);
+        const semChart = {
+            labels: semAgg.length > 0 ? semAgg.map(s => `Sem ${s.sem}`) : ['No Data'],
+            data: semAgg.length > 0 ? semAgg.map(s => s.pct) : [0]
+        };
+
+        // 7. Method Chart (for Analytics page)
+        const methodAgg = await Attendance.aggregate([
+            { $group: { _id: "$method", count: { $sum: 1 } } }
+        ]);
+        let methodDataArray = [0, 0]; // [AI, Manual]
+        methodAgg.forEach(m => {
+            if (m._id === 'Manual') methodDataArray[1] += m.count;
+            else methodDataArray[0] += m.count;
+        });
+        const methodChart = {
+            labels: ['AI Face + GPS Geofence', 'Manual (Teacher Override)'],
+            data: methodDataArray
+        };
 
         res.status(200).json({
             success: true,
@@ -153,11 +298,13 @@ exports.getAnalytics = async (req, res) => {
                 overallAttendancePct
             },
             charts: {
-                trends,
+                trends: { labels: trendsLabels, data: trendsData },
                 deptWise,
                 teacherActivity,
                 subjectWise,
-                monthlyReport
+                monthlyReport,
+                semChart,
+                methodChart
             }
         });
     } catch (err) {

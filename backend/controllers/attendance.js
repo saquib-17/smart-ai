@@ -2,6 +2,7 @@ const Attendance = require('../models/Attendance');
 const AttendanceSession = require('../models/AttendanceSession');
 const User = require('../models/User');
 const axios = require('axios');
+const logAction = require('../utils/logger');
 
 const PYTHON_SERVICE_URL = 'http://localhost:8000';
 
@@ -107,6 +108,8 @@ exports.markAttendance = async (req, res) => {
             location: { lat: latitude, lng: longitude },
             confidenceScore: recognitionResult.confidence
         });
+
+        await logAction(user.fullName, 'student', 'Mark Attendance', 'success', `Marked attendance for ${session.subject}`);
 
         res.status(201).json({
             success: true,

@@ -57,7 +57,17 @@ SmartAI introduces a robust **Anti-Proxy / Anti-Fake Attendance** architecture b
 - **Subject & Student Analytics**: Track average class attendance rates and inspect individual student profiles with full analytics.
 - **Automated Reports**: Generate and download printable/PDF attendance sheets (via HTML2PDF).
 
+### 👑 Admin Module
+- **Comprehensive Dashboard**: View system-wide analytics, active sessions, and overall attendance statistics.
+- **User Management**: Complete CRUD operations for Students and Teachers, including password resets and face ID resets.
+- **Academic Management**: Structure the institution by managing Departments and Subjects.
+- **Attendance & Session Management**: Review, override, and delete attendance logs or force-close active sessions.
+- **System Configurations**: Dynamically update global settings like geofence radius, AI face match thresholds, and session durations.
+- **Announcements**: Broadcast email announcements to specific roles, departments, or semesters.
+- **Audit Logging**: Track administrative actions for security and compliance.
+
 ### 🔒 Security & System Integrity
+- **Secure Password Recovery**: OTP-based (One-Time Password) forgot password flow sent via email for secure account recovery.
 - **Stateless Session Authentication**: Secure JWT implementation for API protection.
 - **Password Encryption**: Bcrypt.js hashing for database user credentials.
 - **Centralized Biometric Data**: Student face features are stored as mathematical arrays (128-d vectors) rather than raw images, protecting user privacy and preventing image scraping.
@@ -181,17 +191,21 @@ sequenceDiagram
 AI-ATTENDANCE SYSTEM PROJECT/
 ├── backend/
 │   ├── controllers/
+│   │   ├── admin.js             # Admin dashboard, CRUD for users/academics, system settings
 │   │   ├── attendance.js        # Geofence checks & proxy requests to FastAPI
-│   │   ├── auth.js              # Authentication, login/register, email notifications
+│   │   ├── auth.js              # Authentication, login/register, OTP password recovery
 │   │   ├── student.js           # Student profiles and analytics history queries
 │   │   └── teacher.js           # Session orchestration, reports, & manual marks
 │   ├── middleware/
 │   │   └── auth.js              # Route protection guards and face enrollment middleware
 │   ├── models/
+│   │   ├── Admin.js             # Admin schema
 │   │   ├── Attendance.js        # Attendance schema (GPS details, confidence level)
 │   │   ├── AttendanceSession.js # Active class coordinates and allowed radius
+│   │   ├── Otp.js               # One-Time Password schema for recovery
 │   │   └── User.js              # Base user account containing 128-d face embedding
 │   ├── routes/
+│   │   ├── admin.js             # Admin routes for dashboard, configurations, and audits
 │   │   ├── attendance.js        # Attendance verification endpoints
 │   │   ├── auth.js              # Auth endpoints (Register, Login, Enroll Face)
 │   │   ├── student.js           # Student stats and profiles
@@ -213,8 +227,16 @@ AI-ATTENDANCE SYSTEM PROJECT/
 │   │   ├── js/
 │   │   │   └── dashboard.js     # Teacher session logic, map controls, chart integrations
 │   │   └── dashboard.html       # Teacher control panel view
+│   ├── admin/
+│   │   ├── js/
+│   │   │   └── dashboard.js     # Admin control panel logic and analytics
+│   │   └── dashboard.html       # Admin workspace view
 │   ├── index.html               # General portal landing page
-│   ├── login.html               # Single portal login page
+│   ├── login.html               # Student/Teacher login page
+│   ├── admin-login.html         # Dedicated Admin login portal
+│   ├── forgot-password.html     # Initiate OTP based password recovery
+│   ├── verify-otp.html          # Validate OTP step
+│   ├── reset-password.html      # Create new password step
 │   └── tailwind.config.js       # Tailwind configuration file
 └── docs/
     └── images/
@@ -229,8 +251,20 @@ AI-ATTENDANCE SYSTEM PROJECT/
 | Method | Endpoint | Access | Description | Payload Example |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/register` | Public | Registers student/teacher credentials | `{ "fullName": "Jane Doe", "email": "jane@school.edu", "password": "secure123", "role": "student" }` |
-| `POST` | `/login` | Public | Authenticators credentials, returns JWT token | `{ "email": "jane@school.edu", "password": "secure123", "role": "student" }` |
+| `POST` | `/login` | Public | Authenticates credentials, returns JWT token | `{ "email": "jane@school.edu", "password": "secure123", "role": "student" }` |
 | `POST` | `/enroll-face` | Student | Sends face photo to AI microservice to save 128-d vector | `{ "image": "data:image/jpeg;base64,..." }` |
+| `POST` | `/forgot-password` | Public | Generates and sends OTP to email | `{ "email": "jane@school.edu" }` |
+| `POST` | `/verify-otp` | Public | Validates the OTP for password recovery | `{ "email": "jane@school.edu", "otp": "123456" }` |
+| `POST` | `/reset-password` | Public | Resets password after OTP verification | `{ "email": "jane@school.edu", "otp": "123456", "newPassword": "new123" }` |
+
+### 👑 Admin Endpoints (`/api/admin`)
+| Method | Endpoint | Access | Description | Payload Example |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/login` | Public | Admin login | `{ "email": "admin@school.edu", "password": "admin" }` |
+| `GET` | `/analytics` | Admin | Fetch system-wide statistics | `N/A` |
+| `POST` | `/students` | Admin | Create a new student | `{ "fullName": "John Doe", "email": "john@school.edu", "password": "pass", "department": "CS" }` |
+| `POST` | `/announcements` | Admin | Send email broadcasts | `{ "target": "students", "type": "Alert", "title": "Holiday", "message": "..." }` |
+| `PUT` | `/settings` | Admin | Update system configurations | `{ "defaultGeofenceRadius": 50 }` |
 
 ### 🛰️ Attendance Routing (`/api/attendance`)
 | Method | Endpoint | Access | Description | Payload Example |

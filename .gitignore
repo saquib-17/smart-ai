@@ -5,8 +5,13 @@ backend/node_modules/
 
 # Environment Variables
 .env
+*.env
+**/.env
+**/.env.*
+!**/.env.example
 backend/.env
 frontend/.env
+smartai/apps/backend/.env
 
 # Builds and Distribution
 dist/

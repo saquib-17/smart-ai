@@ -1,0 +1,54 @@
+{
+  "name": "@smartai/backend",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SmartAI 2.0 Backend Modular Monolith API",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "prisma db seed",
+    "test:slice1": "tsx tests/slice1.test.ts",
+    "test:slice2": "tsx tests/slice2.test.ts",
+    "test:slice3": "tsx tests/slice3.test.ts",
+    "test:slice4": "tsx tests/slice4.test.ts",
+    "test:slice5": "tsx tests/slice5.test.ts",
+    "test:phase3:slice1": "tsx tests/phase3_slice1_auth.test.ts",
+    "test:phase3:slice2": "tsx tests/phase3_slice2_academic.test.ts",
+    "test:phase3:slice3": "tsx tests/phase3_slice3_relationships.test.ts",
+    "test:phase3:slice4": "tsx tests/phase3_slice4_attendance.test.ts",
+    "test:phase3:slice5": "tsx tests/phase3_slice5_verification.test.ts",
+    "test:phase3:slice7": "tsx tests/phase3_slice7_biometrics.test.ts",
+    "test:phase3:slice8": "tsx tests/phase3_slice8_governance.test.ts",
+    "test:phase3:slice9": "tsx tests/phase3_slice9_admin.test.ts",
+    "test:phase3:slice10": "tsx tests/phase3_slice10_e2e_integration.test.ts",
+    "test:credential-rejection": "tsx tests/verify-credential-rejection.test.ts",
+    "db:provision-runtime": "tsx scripts/provision-runtime-role.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/client": "^5.14.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^20.19.43",
+    "prisma": "^5.14.0",
+    "tsx": "^4.10.5",
+    "typescript": "^5.4.5"
+  }
+}

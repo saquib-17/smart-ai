@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-primary: #F8F7F4;
+    --surface-primary: #FFFFFF;
+    --surface-subtle: #F4F2EE;
+    --border-color: #E9E7E2;
+    --text-primary: #191B2A;
+    --text-secondary: #777B8C;
+    --accent-primary: #5145D9;
+    --accent-subtle: #EEEBFF;
+  }
+
+  * {
+    border-color: #E9E7E2;
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #191B2A;
+    background-color: #F8F7F4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background-color: #F8F7F4;
+    color: #191B2A;
+    overflow-x: hidden;
+  }
+
+  /* Custom scrollbar for modern dense dashboards */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #F4F2EE;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #D5D1C7;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #B4B0A5;
+  }
+
+  /* Accessible focus indicators */
+  :focus-visible {
+    outline: 2px solid #5145D9;
+    outline-offset: 2px;
+  }
+
+  /* Tabular numbers for clean numeric alignment in data tables and statistics */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

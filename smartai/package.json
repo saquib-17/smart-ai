@@ -1,0 +1,35 @@
+{
+  "name": "smartai-monorepo",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SmartAI 2.0 — Enterprise Multi-Tenant AI Attendance System Monorepo",
+  "workspaces": [
+    "apps/frontend",
+    "apps/backend"
+  ],
+  "scripts": {
+    "dev:frontend": "npm run dev --workspace=@smartai/frontend",
+    "dev:backend": "npm run dev --workspace=@smartai/backend",
+    "build:frontend": "npm run build --workspace=@smartai/frontend",
+    "build:backend": "npm run build --workspace=@smartai/backend",
+    "build": "npm run build:backend && npm run build:frontend",
+    "lint:frontend": "npm run lint --workspace=@smartai/frontend",
+    "typecheck:backend": "npm run typecheck --workspace=@smartai/backend",
+    "typecheck": "npm run typecheck:backend && npm run build:frontend",
+    "docker:up": "docker compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f docker/docker-compose.yml down",
+    "docker:logs": "docker compose -f docker/docker-compose.yml logs -f"
+  },
+  "keywords": [
+    "attendance",
+    "facial-recognition",
+    "geofencing",
+    "multi-tenant",
+    "saas",
+    "typescript",
+    "fastapi",
+    "react"
+  ],
+  "author": "SmartAI Team",
+  "license": "ISC"
+}
